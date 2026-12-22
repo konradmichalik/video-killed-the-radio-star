@@ -127,7 +127,7 @@ export const test = base.extend({
     await use(async (name) => {
       const phone = await device('iPhone 13');
       await phone.goto(`/?join=${room.code}`);
-      await expect(phone.locator('.badge')).toHaveText(/connected/i);
+      await expect(phone.locator('.badge')).toHaveText(/connected/i, { timeout: 15_000 });
       await phone.getByPlaceholder(/your name/i).fill(name);
       await phone.getByRole('button', { name: /^save$/i }).tap();
       await expect(tvPlayer(room.tv, name)).toBeAttached();

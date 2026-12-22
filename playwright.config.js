@@ -12,7 +12,13 @@ export default defineConfig({
   timeout: 60_000,
   // The connected specs run several WebRTC pages each and wait on real timers.
   workers: process.env.CI ? 2 : undefined,
-  use: { baseURL: `http://localhost:${APP_PORT}`, hasTouch: true, trace: 'retain-on-failure' },
+  use: {
+    baseURL: `http://localhost:${APP_PORT}`,
+    hasTouch: true,
+    trace: 'retain-on-failure',
+    // mDNS-masked host candidates resolve slowly or not at all in containers.
+    launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] },
+  },
   webServer: [
     {
       command: 'node e2e/support/broker.js',
