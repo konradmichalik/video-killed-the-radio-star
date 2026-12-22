@@ -15,6 +15,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { room } from '../../lib/stores.js';
+  import { startRound, reveal, nextRound } from '../../lib/multiplayer/host.js';
 
   const dispatch = createEventDispatcher();
   $: phase = $room.session?.phase || 'idle';
@@ -35,12 +36,7 @@
   </span>
 
   {#if phase === 'idle'}
-    <button
-      class="game-bar__cta"
-      type="button"
-      on:click={() => dispatch('startRound')}
-      disabled={startDisabled}
-    >
+    <button class="game-bar__cta" type="button" on:click={startRound} disabled={startDisabled}>
       Start round
     </button>
   {:else if phase === 'guessing'}
@@ -48,15 +44,13 @@
       class="game-bar__cta"
       class:ready={everyoneReady}
       type="button"
-      on:click={() => dispatch('reveal')}
+      on:click={reveal}
       aria-live="polite"
     >
       Reveal <span class="sub">({submittedCount}/{connectedCount})</span>
     </button>
   {:else}
-    <button class="game-bar__cta" type="button" on:click={() => dispatch('nextRound')}
-      >Next round</button
-    >
+    <button class="game-bar__cta" type="button" on:click={nextRound}>Next round</button>
   {/if}
 
   <button

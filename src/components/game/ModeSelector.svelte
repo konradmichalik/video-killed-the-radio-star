@@ -1,10 +1,9 @@
 <!-- src/components/game/ModeSelector.svelte -->
 <script>
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { brokerReachable } from '../../lib/stores.js';
   import { checkBrokerReachable } from '../../lib/multiplayer/peer.js';
-
-  const dispatch = createEventDispatcher();
+  import { startMode } from '../../lib/multiplayer/host.js';
 
   // Probe the PeerJS broker on first mount so the "Open room" CTA can be
   // disabled before the user wastes 8s on a doomed `hostRoom()` attempt. We
@@ -27,9 +26,7 @@
     <p class="desc">
       Rate yourself — works alone or with a friend on the couch. Tracks your streak.
     </p>
-    <button type="button" class="cta" on:click={() => dispatch('start', { mode: 'solo' })}
-      >Start</button
-    >
+    <button type="button" class="cta" on:click={() => startMode('solo')}>Start</button>
   </article>
   <article class="card alt">
     <h3 class="title">CONNECTED</h3>
@@ -40,7 +37,7 @@
       type="button"
       class="cta alt-cta"
       disabled={connectedDisabled}
-      on:click={() => dispatch('start', { mode: 'connected' })}>{connectedLabel}</button
+      on:click={() => startMode('connected')}>{connectedLabel}</button
     >
     {#if connectedDisabled}
       <p class="warning" role="status">

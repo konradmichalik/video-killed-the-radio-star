@@ -1,10 +1,11 @@
 <!-- src/components/game/PhoneRoomView.svelte -->
 <script>
-  import { createEventDispatcher, onDestroy } from 'svelte';
+  import { onDestroy } from 'svelte';
   import Scoreboard from './Scoreboard.svelte';
   import YearInput from './YearInput.svelte';
   import NetworkBadge from './NetworkBadge.svelte';
-  import { trapFocus } from '../../lib/a11y.js';
+  import ConfirmDialog from './ConfirmDialog.svelte';
+  import { changeName, sendCommand, sendGuess } from '../../lib/multiplayer/client.js';
   import { MAX_PLAYERS, MAX_NAME_LENGTH } from '../../lib/constants.js';
 
   export let player; // {id, name}
@@ -20,8 +21,6 @@
   export let isController = false;
   export let autoCountdownEndsAt = null;
 
-  const dispatch = createEventDispatcher();
-
   let nowMs = Date.now();
   let cdInterval = null;
   $: if (autoCountdownEndsAt && !cdInterval) {
@@ -35,7 +34,6 @@
     : 0;
   onDestroy(() => cdInterval && clearInterval(cdInterval));
 
-  const cmd = (action) => dispatch('command', { action });
   let confirmEndOpen = false;
   let confirmRevealOpen = false;
   // Everyone-ready mirror for the phone (host sends scoreboard, not submissions),
@@ -43,22 +41,20 @@
   const askReveal = () => (confirmRevealOpen = true);
   const doReveal = () => {
     confirmRevealOpen = false;
-    cmd('reveal');
+    sendCommand('reveal');
   };
-  function onConfirmKeydown(e) {
-    if (e.key === 'Escape') {
-      confirmRevealOpen = false;
-      confirmEndOpen = false;
-    }
-  }
+  const doEnd = () => {
+    confirmEndOpen = false;
+    sendCommand('end');
+  };
+
   let editingName = !player?.name;
   let nameDraft = player?.name || '';
 
   const saveName = () => {
-    dispatch('setName', { name: nameDraft.trim() });
+    changeName(nameDraft.trim());
     editingName = false;
   };
-  const lock = (e) => dispatch('guess', { year: e.detail.year });
 
   $: phase = session?.phase || 'idle';
 
@@ -69,7 +65,7 @@
   $: didWin = !!(player?.id && lastReveal?.winners?.includes(player.id));
   // Bonus pill shown when this player won AND the host had EXACT BONUS on AND
   // the winning guess hit on the nose. `points` is included on the reveal
-  // payload from the host (see App.svelte onConnectedReveal); falls back to
+  // payload from the host (see reveal() in multiplayer/host.js); falls back to
   // `false` for older hosts that don't include the field.
   $: exactBonus = didWin && delta === 0 && lastReveal?.points === 2;
 
@@ -156,8 +152,6 @@
   $: showBanner = connectionStatus === 'connecting' || connectionStatus === 'reconnecting';
 </script>
 
-<svelte:window on:keydown={confirmRevealOpen || confirmEndOpen ? onConfirmKeydown : null} />
-
 <section class="phone">
   {#if showBanner}
     <div class="banner">Connection: {connectionStatus}</div>
@@ -231,7 +225,7 @@
         </p>
       {:else}
         <h3 class="prompt">What year is this track?</h3>
-        <YearInput min={yearMin} max={yearMax} on:lock={lock} />
+        <YearInput min={yearMin} max={yearMax} on:lock={(e) => sendGuess(e.detail.year)} />
       {/if}
     {:else}
       <div
@@ -278,22 +272,26 @@
     {#if isController && session && !showUnreachableCard}
       <div class="ctrl-strip" aria-label="Game controls">
         {#if phase === 'idle'}
-          <button type="button" class="cta" on:click={() => cmd('round')}>Start round</button>
+          <button type="button" class="cta" on:click={() => sendCommand('round')}
+            >Start round</button
+          >
         {:else if phase === 'guessing'}
           <button type="button" class="cta" on:click={askReveal}>Reveal</button>
         {:else}
-          <button type="button" class="cta" on:click={() => cmd('round')}>Next round</button>
+          <button type="button" class="cta" on:click={() => sendCommand('round')}>Next round</button
+          >
         {/if}
         {#if autoCountdownEndsAt}
           <div class="cd" role="status" aria-live="polite">
             <span>Next round in {cdRemaining}s</span>
-            <button type="button" class="ghost" on:click={() => cmd('cancelCountdown')}
+            <button type="button" class="ghost" on:click={() => sendCommand('cancelCountdown')}
               >Cancel</button
             >
           </div>
         {/if}
         <div class="ctrl-row">
-          <button type="button" class="ghost" on:click={() => cmd('skip')}>Skip song</button>
+          <button type="button" class="ghost" on:click={() => sendCommand('skip')}>Skip song</button
+          >
           <button type="button" class="ghost danger" on:click={() => (confirmEndOpen = true)}
             >End game</button
           >
@@ -330,59 +328,24 @@
 </section>
 
 {#if confirmRevealOpen}
-  <button
-    type="button"
-    class="confirm-backdrop"
-    aria-label="Cancel"
-    on:click={() => (confirmRevealOpen = false)}
-  ></button>
-  <div
-    class="confirm-card"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="ph-reveal-title"
-    tabindex="-1"
-    use:trapFocus={true}
+  <ConfirmDialog
+    title="Reveal now?"
+    confirmLabel="Reveal"
+    on:cancel={() => (confirmRevealOpen = false)}
+    on:confirm={doReveal}
   >
-    <h3 id="ph-reveal-title" class="confirm-title">Reveal now?</h3>
-    <p class="confirm-body">Some players may not have locked in yet.</p>
-    <div class="confirm-actions">
-      <button type="button" class="ghost" on:click={() => (confirmRevealOpen = false)}
-        >Cancel</button
-      >
-      <button type="button" class="cta" on:click={doReveal}>Reveal</button>
-    </div>
-  </div>
+    Some players may not have locked in yet.
+  </ConfirmDialog>
 {/if}
 {#if confirmEndOpen}
-  <button
-    type="button"
-    class="confirm-backdrop"
-    aria-label="Cancel"
-    on:click={() => (confirmEndOpen = false)}
-  ></button>
-  <div
-    class="confirm-card"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="ph-end-title"
-    tabindex="-1"
-    use:trapFocus={true}
+  <ConfirmDialog
+    title="End the game?"
+    confirmLabel="End game"
+    on:cancel={() => (confirmEndOpen = false)}
+    on:confirm={doEnd}
   >
-    <h3 id="ph-end-title" class="confirm-title">End the game?</h3>
-    <p class="confirm-body">This ends the game for everyone.</p>
-    <div class="confirm-actions">
-      <button type="button" class="ghost" on:click={() => (confirmEndOpen = false)}>Cancel</button>
-      <button
-        type="button"
-        class="cta"
-        on:click={() => {
-          confirmEndOpen = false;
-          cmd('end');
-        }}>End game</button
-      >
-    </div>
-  </div>
+    This ends the game for everyone.
+  </ConfirmDialog>
 {/if}
 
 <style>
@@ -1070,53 +1033,6 @@
     color: var(--bug-yellow);
   }
   .cd span {
-    flex: 1;
-  }
-  .confirm-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 70;
-    background: rgba(5, 5, 5, 0.78);
-    border: 0;
-    padding: 0;
-    margin: 0;
-    cursor: pointer;
-  }
-  .confirm-card {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 71;
-    width: min(420px, calc(100% - 32px));
-    display: grid;
-    gap: 14px;
-    padding: 22px;
-    background: #050505;
-    border: 3px solid #fff;
-    box-shadow: 8px 8px 0 var(--bug-yellow);
-  }
-  .confirm-title {
-    margin: 0;
-    font-family: 'Anton', sans-serif;
-    font-size: clamp(20px, 5vw, 26px);
-    letter-spacing: 3px;
-    text-transform: uppercase;
-    color: var(--bug-yellow);
-  }
-  .confirm-body {
-    margin: 0;
-    font-family: 'VT323', monospace;
-    font-size: 18px;
-    letter-spacing: 1px;
-    color: rgba(255, 255, 255, 0.85);
-  }
-  .confirm-actions {
-    display: flex;
-    gap: 12px;
-  }
-  .confirm-actions .ghost,
-  .confirm-actions .cta {
     flex: 1;
   }
 </style>

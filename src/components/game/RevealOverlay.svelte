@@ -6,11 +6,9 @@
   can still open the Guide.
 -->
 <script>
-  import { createEventDispatcher } from 'svelte';
   import { room, exactMatchBonus } from '../../lib/stores.js';
   import { closestYearWinners } from '../../lib/multiplayer/scoring.js';
-
-  const dispatch = createEventDispatcher();
+  import { nextRound } from '../../lib/multiplayer/host.js';
 
   // Local-only dismissal so the host can keep listening to the current track
   // without ending the round. Resets automatically because the overlay
@@ -47,8 +45,8 @@
   // toggled on and the winner(s) hit the actual year on the nose. Computed
   // from `allRows` rather than the truncated `rows` so a hidden exact-match
   // winner (e.g. five-way tie at distance 0) still flips the bonus styling
-  // for the visible winners. Mirrors the points calculation in App.svelte's
-  // onConnectedReveal — both must agree because the scoreboard update has
+  // for the visible winners. Mirrors the points calculation in reveal()
+  // (multiplayer/host.js) — both must agree because the scoreboard update has
   // already happened by the time the overlay mounts.
   $: bonusAwarded =
     $exactMatchBonus && winners.size > 0 && allRows.some((r) => r.winner && r.distance === 0);
@@ -95,9 +93,7 @@
         <button class="game-bar__ghost" type="button" on:click={() => (dismissed = true)}>
           Keep listening
         </button>
-        <button class="game-bar__cta" type="button" on:click={() => dispatch('nextRound')}>
-          Next round
-        </button>
+        <button class="game-bar__cta" type="button" on:click={nextRound}> Next round </button>
       </div>
     </div>
   </div>
