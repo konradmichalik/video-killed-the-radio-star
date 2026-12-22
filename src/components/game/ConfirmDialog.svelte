@@ -9,9 +9,16 @@
 
   const dispatch = createEventDispatcher();
   const cancel = () => dispatch('cancel');
+
+  function onKey(e) {
+    if (e.key !== 'Escape') return;
+    e.stopImmediatePropagation();
+    cancel();
+  }
 </script>
 
-<svelte:window on:keydown={(e) => e.key === 'Escape' && cancel()} />
+<!-- Capture: Escape belongs to this dialog, not to the sheet underneath. -->
+<svelte:window on:keydown|capture={onKey} />
 
 <!-- Backdrop is its own <button> so the "click outside to dismiss" gesture is
      keyboard-reachable and screen-reader-announced. -->
