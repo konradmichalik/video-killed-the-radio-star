@@ -10,7 +10,7 @@
     autoStartRound,
     autoAdvanceReveal,
     exactMatchBonus,
-    autoCountdown, // pre-imported; used in Task 5 countdown bar
+    autoCountdown,
   } from '../../lib/stores.js';
   let nowMs = Date.now();
   let cdInterval = null;

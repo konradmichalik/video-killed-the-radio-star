@@ -138,7 +138,6 @@
           const p = get(phoneRoom).player;
           phoneClient?.send(
             encode('join', {
-              playerId: p.id,
               name: p.name || 'Player',
             }),
           );
@@ -149,9 +148,9 @@
       });
     } catch (err) {
       console.error('phone-join failed', err);
-      // joinRoom only throws before the connect attempt (own broker
-      // registration failed) — treat it like a signaling-server problem.
-      unreachable('broker-down');
+      // joinRoom only throws before the connect attempt: our own broker
+      // registration failed, usually because of the signaling server.
+      unreachable(err?.type === 'unavailable-id' ? 'already-open' : 'broker-down');
     }
   }
 
@@ -164,6 +163,9 @@
         session: msg.payload.sessionState,
         scoreboard: msg.payload.scoreboard || [],
         yearRange: msg.payload.yearRange || { min: 1900, max: new Date().getFullYear() },
+        // The role may have been revoked while we were away; a grant is re-sent.
+        isController: false,
+        autoCountdownEndsAt: null,
         // Whatever happened while we were away: drop state of an older round.
         ...(msg.payload.sessionState?.round === s.session?.round
           ? {}
@@ -215,7 +217,7 @@
   function onPhoneSetName(e) {
     const nextPlayer = persistName(e.detail.name);
     phoneRoom.update((s) => ({ ...s, player: nextPlayer }));
-    phoneClient?.send(encode('join', { playerId: nextPlayer.id, name: nextPlayer.name }));
+    phoneClient?.send(encode('join', { name: nextPlayer.name }));
   }
 
   function onPhoneGuess(e) {
@@ -293,7 +295,7 @@
     window.vktrsReviewsMarkdown = () => {
       const reviews = get(videoReviews);
       const byId = new Map(get(videos).map((v) => [v.video_id, v]));
-      const rows = Object.entries(reviews).sort(([, a], [, b]) => {
+      const rows = Object.entries(reviews).sort(([a], [b]) => {
         const av = byId.get(a) ?? {},
           bv = byId.get(b) ?? {};
         return (av.year ?? 0) - (bv.year ?? 0);
@@ -689,7 +691,7 @@
   function triggerEndGame() {
     if (get(gameMode) === 'connected') {
       const finalPlayers = get(room).players.map(({ id, name, score }) => ({ id, name, score }));
-      host?.broadcast(encode('end', { finalScoreboard: finalPlayers }));
+      host?.broadcast(encode('end'));
       celebrationPlayers = finalPlayers;
       celebrationOpen = true;
       // Close the GameSheet so the celebration sits unobstructed on the TV.
@@ -708,6 +710,7 @@
     roomCode = null;
     joinUrl = '';
     roomError = false;
+    lastAutoStartedTrackId = null;
     celebrationOpen = false;
     celebrationPlayers = [];
     // Restore the user's previous Song Info preference.
