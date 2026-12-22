@@ -64,6 +64,7 @@
     submitGuess as reduceSubmit,
     setController,
   } from './lib/multiplayer/state.js';
+  import { cleanName, isValidGuess, rejectReason } from './lib/multiplayer/admission.js';
   import { closestYearWinners } from './lib/multiplayer/scoring.js';
   import {
     AUTO_ADVANCE_REVEAL_MS,
@@ -203,7 +204,11 @@
     } else if (msg.type === 'kick') {
       phoneClient?.close();
       phoneClient = null;
-      phoneRoom.update((s) => ({ ...s, connectionStatus: 'unreachable' }));
+      phoneRoom.update((s) => ({
+        ...s,
+        connectionStatus: 'unreachable',
+        unreachableReason: msg.payload.reason,
+      }));
     }
   }
 
@@ -416,8 +421,8 @@
     host?.sendTo(
       peerId,
       encode('welcome', {
-        sessionState: r.session,
-        players: r.players,
+        // No track here: it would hand the answer to anyone joining mid-round.
+        sessionState: r.session && { round: r.session.round, phase: r.session.phase },
         scoreboard: r.players.map(({ id, name, score, isController }) => ({
           id,
           name,
@@ -434,7 +439,12 @@
     if (!msg) return;
     const playerId = peerId.replace(/^VKTRS-PEER-/, '');
     if (msg.type === 'join') {
-      room.update((s) => addPlayer(s, { id: playerId, name: msg.payload.name || 'Player' }));
+      const reason = rejectReason(get(room).players, playerId, kickedIds);
+      if (reason) {
+        turnAway(playerId, reason);
+        return;
+      }
+      room.update((s) => addPlayer(s, { id: playerId, name: cleanName(msg.payload.name) }));
       if (awaitingWelcome.delete(peerId)) sendWelcome(peerId); // not on a rename
       broadcastScore();
       // A controller that dropped and rejoined keeps its role — re-tell the phone.
@@ -443,7 +453,8 @@
       }
     } else if (msg.type === 'guess') {
       const r = get(room);
-      if (r.session?.phase === 'guessing') {
+      const known = r.players.some((p) => p.id === playerId);
+      if (known && isValidGuess(msg.payload.year, yearRange(get(videos)))) {
         room.update((s) => reduceSubmit(s, playerId, msg.payload.year));
       }
     } else if (msg.type === 'command') {
@@ -513,6 +524,7 @@
   function closeConnectedRoom() {
     host?.close();
     host = null;
+    kickedIds.clear();
     awaitingWelcome.clear();
   }
 
@@ -720,12 +732,20 @@
     broadcastScore();
   }
 
+  // Removed players stay out for as long as this room is open.
+  const kickedIds = new Set();
+
+  function turnAway(playerId, reason) {
+    const peerId = `${PEER_PREFIX}PEER-${playerId}`;
+    // Tell the phone why BEFORE closing the connection.
+    host?.sendTo(peerId, encode('kick', { reason }));
+    host?.kick(peerId);
+  }
+
   function onKickPlayer(e) {
     const { playerId } = e.detail;
-    const peerId = `${PEER_PREFIX}PEER-${playerId}`;
-    // Send the kick notification BEFORE closing the connection.
-    host?.sendTo(peerId, encode('kick', { reason: 'Removed by host' }));
-    host?.kick(peerId);
+    kickedIds.add(playerId);
+    turnAway(playerId, 'removed');
     room.update((s) => ({
       ...s,
       players: s.players.filter((p) => p.id !== playerId),
