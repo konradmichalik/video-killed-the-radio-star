@@ -3,19 +3,30 @@
 // with explicit lifecycle methods so callers don't depend on peerjs types.
 import { PEER_CONNECT_TIMEOUT_MS, PEER_RECONNECT_BACKOFF_MS, ICE_SERVERS } from '../constants.js';
 
+// Signaling server. Defaults to the public PeerJS broker; set VITE_PEER_HOST
+// (plus optional PORT / PATH / SECURE) at build time to use your own
+// peerjs-server. The E2E suite points this at a local one.
+const { VITE_PEER_HOST, VITE_PEER_PORT, VITE_PEER_PATH, VITE_PEER_SECURE } = import.meta.env;
+const BROKER = {
+  host: VITE_PEER_HOST || '0.peerjs.com',
+  port: Number(VITE_PEER_PORT) || 443,
+  path: VITE_PEER_PATH || '/',
+  secure: VITE_PEER_SECURE !== 'false',
+};
+
 // Shared PeerJS options. The explicit iceServers list replaces PeerJS's sparse
 // default so both ends gather enough candidates to connect across devices on
 // the same network, not just same-machine browser tabs over loopback.
-const PEER_OPTIONS = { config: { iceServers: ICE_SERVERS } };
+const PEER_OPTIONS = { ...BROKER, config: { iceServers: ICE_SERVERS } };
 
-// Lightweight pre-flight: hit the public PeerJS broker's `/peerjs/id` endpoint
+// Lightweight pre-flight: hit the broker's `/peerjs/id` endpoint
 // (returns a UUID when up) so we can disable Connected Mode in the UI before
 // the user wastes 8–13s on the regular connect-timeout path. Sends `cache:
 // 'no-store'` because a cached 200 from yesterday would lie about today's
 // availability. Returns false on any error (CORS, network, abort, !ok status,
 // offline) — the only `true` answer is a successful response within the
 // timeout. The `fetcher` and `url` overrides exist for testability.
-const BROKER_PROBE_URL = 'https://0.peerjs.com/peerjs/id';
+const BROKER_PROBE_URL = `${BROKER.secure ? 'https' : 'http'}://${BROKER.host}:${BROKER.port}${BROKER.path}peerjs/id`;
 const BROKER_PROBE_TIMEOUT_MS = 3000;
 
 export async function checkBrokerReachable({

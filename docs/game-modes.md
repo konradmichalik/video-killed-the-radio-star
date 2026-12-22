@@ -120,8 +120,9 @@ out. The list has two tiers:
   Metered free tier, or self-hosted [`coturn`](https://github.com/coturn/coturn)).
 
 For broker reliability you can also run your own
-[`peerjs-server`](https://github.com/peers/peerjs-server) and pass
-`{ host, port, path }` into `new Peer(...)` in `src/lib/multiplayer/peer.js`.
+[`peerjs-server`](https://github.com/peers/peerjs-server) and set
+`VITE_PEER_HOST` (optionally `VITE_PEER_PORT`, `VITE_PEER_PATH` with leading and
+trailing slash, `VITE_PEER_SECURE=false`) at build time.
 
 Same Vite bundle for TV and phone; phone mode is triggered by `?join=ABCD` in
 the URL. Both `peerjs` and `qrcode` are lazy-loaded so the channel-only path

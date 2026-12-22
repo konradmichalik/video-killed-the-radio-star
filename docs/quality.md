@@ -28,7 +28,7 @@ currently **50 tests**:
 ## Continuous integration (`.github/workflows/`)
 
 - **`ci.yml`** — on every push/PR: `lint`, `format:check`, `check`, `test`,
-  `build`. (An optional mobile Playwright E2E job is included but disabled.)
+  `build`, plus the Playwright E2E suite in Chromium.
 - **`verify-data.yml`** — weekly / on demand: runs `verify.mjs` against
   `public/videos.json`; on any unreachable or non-embeddable id it uploads a
   report and opens/updates a GitHub issue labelled `data-verify`. Add a
@@ -37,11 +37,16 @@ currently **50 tests**:
 
 ## E2E (Playwright, touch emulation)
 
-`playwright.config.js` emulates **iPhone 13** and **iPad** (`hasTouch`);
-`e2e/navigation.spec.js` drives real pointer events (power on, swipe-up opens
-the guide, backdrop tap closes it). Browser binaries aren't bundled:
+The suite is hermetic: `playwright.config.js` starts a local PeerJS broker
+(`e2e/support/broker.js`) and a dev server pointed at it, and
+`e2e/support/fixtures.js` replaces the YouTube IFrame API with a small fake
+player. Connected-mode specs use real WebRTC between browser contexts, so a
+failure there is a real failure and never skipped.
+
+The navigation and solo specs run on **iPhone 13** and **iPad** emulation; the
+`connected-*` specs open their own TV and phone contexts and run once.
 
 ```bash
-npx playwright install   # one-time
+npx playwright install chromium   # one-time
 npm run test:e2e
 ```
