@@ -398,24 +398,7 @@
         onBrokerStatus: (status) => {
           brokerStatus = status;
         },
-        onJoin: (peerId) => {
-          // Send a welcome snapshot to the joining peer.
-          const r = get(room);
-          host?.sendTo(
-            peerId,
-            encode('welcome', {
-              // No track here: it would hand the answer to anyone joining mid-round.
-              sessionState: r.session && { round: r.session.round, phase: r.session.phase },
-              scoreboard: r.players.map(({ id, name, score, isController }) => ({
-                id,
-                name,
-                score,
-                isController,
-              })),
-              yearRange: yearRange(get(videos)),
-            }),
-          );
-        },
+        onJoin: (peerId) => awaitingWelcome.add(peerId),
         onLeave: (peerId) => {
           const playerId = peerId.replace(/^VKTRS-PEER-/, '');
           room.update((s) => markPlayerDisconnected(s, playerId));
@@ -426,6 +409,29 @@
       console.error('Failed to open room', err);
       roomError = true;
     }
+  }
+
+  // Links that are open but whose phone hasn't said 'join' yet. The snapshot is
+  // the reply to that message: sent right when the channel opens, Chromium
+  // occasionally drops it and the phone would never learn about the game.
+  const awaitingWelcome = new Set();
+
+  function sendWelcome(peerId) {
+    const r = get(room);
+    host?.sendTo(
+      peerId,
+      encode('welcome', {
+        // No track here: it would hand the answer to anyone joining mid-round.
+        sessionState: r.session && { round: r.session.round, phase: r.session.phase },
+        scoreboard: r.players.map(({ id, name, score, isController }) => ({
+          id,
+          name,
+          score,
+          isController,
+        })),
+        yearRange: yearRange(get(videos)),
+      }),
+    );
   }
 
   function onPeerMessage(peerId, raw) {
@@ -439,6 +445,7 @@
         return;
       }
       room.update((s) => addPlayer(s, { id: playerId, name: cleanName(msg.payload.name) }));
+      if (awaitingWelcome.delete(peerId)) sendWelcome(peerId); // not on a rename
       broadcastScore();
       // A controller that dropped and rejoined keeps its role — re-tell the phone.
       if (get(room).players.find((p) => p.id === playerId)?.isController) {
@@ -518,6 +525,7 @@
     host?.close();
     host = null;
     kickedIds.clear();
+    awaitingWelcome.clear();
   }
 
   async function onStartMode(e) {
