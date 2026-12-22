@@ -1,7 +1,9 @@
 import './app.css';
 import { mount } from 'svelte';
+import { get } from 'svelte/store';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App.svelte';
-import { installPromptEvent } from './lib/stores.js';
+import { installPromptEvent, started } from './lib/stores.js';
 
 const app = mount(App, { target: document.body });
 
@@ -19,18 +21,15 @@ window.addEventListener('appinstalled', () => {
   installPromptEvent.set(null);
 });
 
-// When a new service worker takes control (i.e. a deploy happened while the
-// user had the app open), reload so the page picks up the new HTML + JS bundle
-// instead of running the old code against new precache. Guarded by an existing
-// controller so the very first install doesn't immediately reload itself.
-if ('serviceWorker' in navigator) {
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    reloading = true;
-    window.location.reload();
-  });
-}
+// A deploy happened since the last visit: switch to the new version right away,
+// but only while nothing is running. With the TV on, the update stays waiting
+// and is picked up on the next start — a reload would drop the channel and close
+// an open game room. (Phones never set `started`; they reload and rejoin, so
+// they always speak the same protocol version as a freshly started TV.)
+const updateApp = registerSW({
+  onNeedRefresh() {
+    if (!get(started)) updateApp(true);
+  },
+});
 
 export default app;
