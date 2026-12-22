@@ -43,13 +43,18 @@ connection budget.
 - **End of game** → a neo-brutalist winner overlay with confetti glitch and
   the final scoreboard.
 
+A round belongs to the track it was started on. While players are guessing the
+track repeats instead of ending; skipping it restarts the round on the new track
+and clears the guesses. During the reveal the channel may move on, the overlay
+keeps showing the round's track.
+
 ### Auto-advance
 
 The GAME tab exposes two independent auto-advance toggles:
 
 - **AUTO-START** (`autoStartRound`, key `vktrs-auto-start`) — automatically
   starts a new round when a fresh track settles into the player (phase
-  `idle`). `armAutoStart` in `App.svelte` polls until the track is stable
+  `idle`) and at least one player is connected. `armAutoStart` in `App.svelte` polls until the track is stable
   before firing (`AUTO_ADVANCE_POLL_MS` cadence, `AUTO_ADVANCE_TRACK_TIMEOUT_MS`
   safety-net timeout).
 - **AUTO-CONTINUE** (`autoAdvanceReveal`, key `vktrs-auto-advance`) —

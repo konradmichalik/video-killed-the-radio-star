@@ -463,7 +463,10 @@
 
   function onConnectedReveal() {
     const r = get(room);
-    const cv = get(currentVideo);
+    // A late or repeated command must not award the points twice.
+    if (r.session?.phase !== 'guessing') return;
+    // The round's own track, not whatever is on air by now.
+    const cv = r.session.currentVideo;
     const actual = cv?.year;
     const winners = closestYearWinners(r.submissions, actual);
     // Exact-match bonus: when the toggle is on AND every winner guessed the
@@ -537,10 +540,24 @@
     if (mode === 'solo') resetGuessStats();
   }
 
+  // What the player reports, because `currentVideo` lags behind a fresh skip
+  // until the next clip reaches PLAYING.
+  function trackOnAir() {
+    const id = currentPlayerVideoId();
+    return get(playlist).find((t) => t.video_id === id) ?? get(currentVideo);
+  }
+
   function onStartRound() {
-    const cv = get(currentVideo);
-    room.update((s) => reduceStartRound(s, cv));
-    if (get(gameMode) === 'connected') broadcastRound('guessing');
+    beginRound(trackOnAir());
+  }
+
+  // Skipping while players are guessing restarts the round on the new track:
+  // the guesses were for a song that is no longer playing.
+  $: rebindRound($currentVideo);
+  function rebindRound(video) {
+    const session = get(room).session;
+    if (get(gameMode) !== 'connected' || session?.phase !== 'guessing') return;
+    if (video && video.video_id !== session.currentVideo?.video_id) beginRound(video);
   }
 
   function onReveal() {
@@ -564,6 +581,7 @@
   let autoStartWatch = null;
   let autoStartWaited = 0;
   let lastAutoStartedTrackId = null;
+  const hasConnectedPlayer = () => get(room).players.some((p) => p.connected);
   function clearAutoStart() {
     if (autoStartWatch) clearInterval(autoStartWatch);
     autoStartWatch = null;
@@ -593,6 +611,7 @@
         clearAutoStart();
         return;
       }
+      if (!hasConnectedPlayer()) return; // same rule as the Start button
       autoStartWaited += AUTO_ADVANCE_POLL_MS;
       nudgePlay();
       const playedId = currentPlayerVideoId();
