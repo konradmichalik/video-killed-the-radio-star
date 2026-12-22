@@ -43,6 +43,9 @@
     "youtubei.js": "^10.5.0"
   },
   "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
     "peerjs": "^1.5.5",
     "qrcode": "^1.5.4"
   }

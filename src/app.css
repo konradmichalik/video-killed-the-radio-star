@@ -1,3 +1,10 @@
+/* Self-hosted fonts: no third-party request, and available offline. The browser
+   only downloads the subsets a page needs (unicode-range). */
+@import '@fontsource/anton/400.css';
+@import '@fontsource/archivo/500.css';
+@import '@fontsource/archivo/700.css';
+@import '@fontsource/vt323/400.css';
+
 :root {
   /* Accent roles — keep these consistent as the UI grows:
      --accent    = "now / primary"   (lower-third bar, active genre, errors)

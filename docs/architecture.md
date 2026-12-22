@@ -3,7 +3,7 @@
 ## Layout
 
 ```
-index.html                  entry + PWA/iOS meta + fonts
+index.html                  entry + PWA/iOS meta
 src/
   main.js                   mounts the Svelte app
   app.css                   global resets, player sizing, .sr-only, .icon-btn
