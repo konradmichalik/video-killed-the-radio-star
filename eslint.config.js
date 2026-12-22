@@ -19,6 +19,11 @@ export default [
     },
   },
   {
+    // svelte-check reports the same compiler warnings and respects the filter in
+    // svelte.config.js; this rule doesn't.
+    rules: { 'svelte/valid-compile': 'off' },
+  },
+  {
     files: ['tests/**', 'e2e/**', 'scripts/**', '*.config.js'],
     languageOptions: { globals: { ...globals.node, fetch: 'readonly' } },
   },

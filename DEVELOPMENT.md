@@ -63,7 +63,7 @@ VITE_BASE=/video-killed-the-radio-star/ npm run build
 
 The deploy workflow (`.github/workflows/deploy.yml`) handles this automatically:
 
-- Triggers on push to `main`
+- Runs after a successful CI run on `main`
 - Sets `VITE_BASE=/<repo-name>/` derived from the repository name
 - Builds with Workbox PWA service worker
 - Uploads `dist/` via `actions/deploy-pages@v4`
