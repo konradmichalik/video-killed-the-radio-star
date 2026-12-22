@@ -393,24 +393,7 @@
         onBrokerStatus: (status) => {
           brokerStatus = status;
         },
-        onJoin: (peerId) => {
-          // Send a welcome snapshot to the joining peer.
-          const r = get(room);
-          host?.sendTo(
-            peerId,
-            encode('welcome', {
-              sessionState: r.session,
-              players: r.players,
-              scoreboard: r.players.map(({ id, name, score, isController }) => ({
-                id,
-                name,
-                score,
-                isController,
-              })),
-              yearRange: yearRange(get(videos)),
-            }),
-          );
-        },
+        onJoin: (peerId) => awaitingWelcome.add(peerId),
         onLeave: (peerId) => {
           const playerId = peerId.replace(/^VKTRS-PEER-/, '');
           room.update((s) => markPlayerDisconnected(s, playerId));
@@ -423,12 +406,36 @@
     }
   }
 
+  // Links that are open but whose phone hasn't said 'join' yet. The snapshot is
+  // the reply to that message: sent right when the channel opens, Chromium
+  // occasionally drops it and the phone would never learn about the game.
+  const awaitingWelcome = new Set();
+
+  function sendWelcome(peerId) {
+    const r = get(room);
+    host?.sendTo(
+      peerId,
+      encode('welcome', {
+        sessionState: r.session,
+        players: r.players,
+        scoreboard: r.players.map(({ id, name, score, isController }) => ({
+          id,
+          name,
+          score,
+          isController,
+        })),
+        yearRange: yearRange(get(videos)),
+      }),
+    );
+  }
+
   function onPeerMessage(peerId, raw) {
     const msg = parseMessage(raw);
     if (!msg) return;
     const playerId = peerId.replace(/^VKTRS-PEER-/, '');
     if (msg.type === 'join') {
       room.update((s) => addPlayer(s, { id: playerId, name: msg.payload.name || 'Player' }));
+      if (awaitingWelcome.delete(peerId)) sendWelcome(peerId); // not on a rename
       broadcastScore();
       // A controller that dropped and rejoined keeps its role — re-tell the phone.
       if (get(room).players.find((p) => p.id === playerId)?.isController) {
@@ -503,6 +510,7 @@
   function closeConnectedRoom() {
     host?.close();
     host = null;
+    awaitingWelcome.clear();
   }
 
   async function onStartMode(e) {
