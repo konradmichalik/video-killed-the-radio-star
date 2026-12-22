@@ -89,6 +89,18 @@ describe('rounds', () => {
   });
 });
 
+describe('welcome', () => {
+  it('answers the first join of a link, not a rename', () => {
+    const kim = phone('kim');
+    expect(kim.received('welcome')).toHaveLength(1);
+    expect(kim.received('welcome')[0].payload.sessionState).toEqual({ round: 1, phase: 'idle' });
+    kim.send('join', { name: 'Kimmy' });
+    expect(kim.received('welcome')).toHaveLength(1);
+    phone('kim'); // reconnected
+    expect(kim.received('welcome')).toHaveLength(2);
+  });
+});
+
 describe('what phones may do', () => {
   it('ignores invalid guesses and guesses from strangers', () => {
     const kim = phone('kim');

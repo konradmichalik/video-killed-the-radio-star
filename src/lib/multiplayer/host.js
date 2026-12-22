@@ -54,6 +54,11 @@ let priorHintsOn = null;
 // Removed players stay out for as long as this room is open.
 const kickedIds = new Set();
 
+// Links that are open but whose phone hasn't said 'join' yet. The snapshot is
+// the reply to that message: sent right when the channel opens, Chromium
+// occasionally drops it and the phone would never learn about the game.
+const awaitingWelcome = new Set();
+
 async function startConnectedRoom() {
   const code = generateRoomId();
   const joinUrl = `${globalThis.location.origin}${import.meta.env.BASE_URL}?join=${code}`;
@@ -61,19 +66,7 @@ async function startConnectedRoom() {
   try {
     host = await hostRoom(hostPeerId(code), {
       onBrokerStatus: (brokerStatus) => hostedRoom.update((s) => s && { ...s, brokerStatus }),
-      onJoin: (peerId) => {
-        // Send a welcome snapshot to the joining peer.
-        const r = get(room);
-        host?.sendTo(
-          peerId,
-          encode('welcome', {
-            // No track here: it would hand the answer to anyone joining mid-round.
-            sessionState: r.session && { round: r.session.round, phase: r.session.phase },
-            scoreboard: scoreboardOf(r),
-            yearRange: yearRange(get(videos)),
-          }),
-        );
-      },
+      onJoin: (peerId) => awaitingWelcome.add(peerId),
       onLeave: (peerId) => {
         room.update((s) => markPlayerDisconnected(s, playerIdOf(peerId)));
       },
@@ -83,6 +76,19 @@ async function startConnectedRoom() {
     console.error('Failed to open room', err);
     hostedRoom.update((s) => s && { ...s, error: true });
   }
+}
+
+function sendWelcome(peerId) {
+  const r = get(room);
+  host?.sendTo(
+    peerId,
+    encode('welcome', {
+      // No track here: it would hand the answer to anyone joining mid-round.
+      sessionState: r.session && { round: r.session.round, phase: r.session.phase },
+      scoreboard: scoreboardOf(r),
+      yearRange: yearRange(get(videos)),
+    }),
+  );
 }
 
 function onPeerMessage(peerId, raw) {
@@ -96,6 +102,7 @@ function onPeerMessage(peerId, raw) {
       return;
     }
     room.update((s) => addPlayer(s, { id: playerId, name: cleanName(msg.payload.name) }));
+    if (awaitingWelcome.delete(peerId)) sendWelcome(peerId); // not on a rename
     broadcastScore();
     // A controller that dropped and rejoined keeps its role — re-tell the phone.
     if (get(room).players.find((p) => p.id === playerId)?.isController) {
@@ -168,6 +175,7 @@ function closeConnectedRoom() {
   host?.close();
   host = null;
   kickedIds.clear();
+  awaitingWelcome.clear();
 }
 
 /** Enter a game mode: 'solo' | 'connected'. */
