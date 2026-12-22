@@ -17,7 +17,10 @@ export default defineConfig({
       workbox: {
         // precache the app shell + data so it loads offline (videos still
         // need the network to actually stream from YouTube)
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,json,webmanifest}'],
+        globPatterns: [
+          '**/*.{js,css,html,svg,png,ico,json,webmanifest}',
+          'assets/*-latin-*.woff2', // latin + latin-ext; skip vietnamese
+        ],
       },
       devOptions: { enabled: false },
     }),
