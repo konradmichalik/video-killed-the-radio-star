@@ -7,7 +7,7 @@
 -->
 <script>
   import { createEventDispatcher } from 'svelte';
-  import { currentVideo, room, exactMatchBonus } from '../../lib/stores.js';
+  import { room, exactMatchBonus } from '../../lib/stores.js';
   import { closestYearWinners } from '../../lib/multiplayer/scoring.js';
 
   const dispatch = createEventDispatcher();
@@ -17,7 +17,8 @@
   // unmounts when the phase leaves 'revealed' (App.svelte gates the mount).
   let dismissed = false;
 
-  $: video = $currentVideo;
+  // The round's own track: the channel may already be playing the next one.
+  $: video = $room.session?.currentVideo;
   $: actualYear = video?.year ?? null;
   $: submissions = $room.submissions || {};
   $: winners =

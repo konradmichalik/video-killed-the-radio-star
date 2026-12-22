@@ -257,8 +257,12 @@ function startUpNextPoll() {
     // Skips to the next clip ~END_PREEMPT_S seconds early; the channel-change
     // static masks the gap so the transition still feels smooth.
     if (dur > 0 && endPreemptArmed && dur - cur <= END_PREEMPT_S) {
-      // While Connected guessing is active, pin the track for the players.
-      if (autoAdvanceBlocked()) return;
+      // While Connected guessing is active, pin the track for the players:
+      // start it over, or YouTube's own playlist would move on by itself.
+      if (autoAdvanceBlocked()) {
+        player.seekTo(0, true);
+        return;
+      }
       endPreemptArmed = false;
       next();
     }
