@@ -5,7 +5,7 @@ import { phoneRoom, brokerReachable } from '../stores.js';
 import { loadOrCreate, setName } from './identity.js';
 import { joinRoom, checkBrokerReachable } from './peer.js';
 import { encode, parseMessage } from './protocol.js';
-import { hostPeerId, phonePeerId } from './room.js';
+import { hostPeerId, isValidRoomId, phonePeerId } from './room.js';
 
 let phoneClient = null;
 
@@ -24,6 +24,10 @@ export async function startPhone(roomCode) {
     connectionStatus: 'connecting',
     unreachableReason: null,
   }));
+  if (!isValidRoomId(roomCode)) {
+    unreachable('room-not-found');
+    return;
+  }
   // Pre-flight the public broker so the phone doesn't sit on the ~13s
   // retry-backoff path just to discover the signaling server is down.
   const ok = await checkBrokerReachable();

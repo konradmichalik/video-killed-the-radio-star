@@ -37,7 +37,7 @@ host can't rejoin that room.
 - Once the sheet is closed, a `FloatingControls` bar (bottom-center) keeps
   the same phase CTA + round indicator + Open affordance visible while
   music plays.
-- **Phones (`?join=ABCD`):** thin clients showing room status, a year input
+- **Phones (`?join=ABCD`, or the code typed on the start screen):** thin clients showing room status, a year input
   (clamped to the catalogue's year range), submit + locked-in feedback, and
   the post-reveal card (actual year · track · own guess · winner badge).
 - **End of game** → a neo-brutalist winner overlay with confetti glitch and

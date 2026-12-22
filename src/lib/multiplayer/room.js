@@ -12,6 +12,11 @@ export function generateRoomId() {
   return id;
 }
 
+/** Codes are typed by hand: ignore case and stray spaces, cap the length. */
+export function normalizeRoomId(value) {
+  return value.trim().toUpperCase().slice(0, 8);
+}
+
 export function isValidRoomId(value) {
   if (typeof value !== 'string') return false;
   if (value.length !== ROOM_ID_LENGTH) return false;

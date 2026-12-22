@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { generateRoomId, isValidRoomId, ROOM_ALPHABET } from '../../src/lib/multiplayer/room.js';
+import {
+  generateRoomId,
+  isValidRoomId,
+  ROOM_ALPHABET,
+  normalizeRoomId,
+} from '../../src/lib/multiplayer/room.js';
 
 describe('generateRoomId', () => {
   it('returns a 4-character string', () => {
@@ -24,4 +29,12 @@ describe('isValidRoomId', () => {
     'rejects garbage: %p',
     (input) => expect(isValidRoomId(input)).toBe(false),
   );
+});
+
+describe('normalizeRoomId', () => {
+  it('accepts what people type', () => {
+    expect(normalizeRoomId(' ab2c ')).toBe('AB2C');
+    expect(isValidRoomId(normalizeRoomId('ab2c'))).toBe(true);
+    expect(normalizeRoomId('x'.repeat(500))).toHaveLength(8);
+  });
 });
