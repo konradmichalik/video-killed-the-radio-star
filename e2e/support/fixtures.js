@@ -102,7 +102,11 @@ export const test = base.extend({
     const contexts = [];
     const errors = [];
     await use(async (descriptor) => {
-      const context = await browser.newContext({ ...devices[descriptor], serviceWorkers: 'block' });
+      const context = await browser.newContext({
+        ...devices[descriptor],
+        serviceWorkers: 'block',
+        reducedMotion: 'reduce',
+      });
       contexts.push(context);
       await stubExternals(context);
       const page = await context.newPage();
