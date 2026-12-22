@@ -225,7 +225,7 @@ export const phoneRoom = writable({
   mySubmission: null,
   yearRange: { min: 1900, max: new Date().getFullYear() },
   connectionStatus: 'idle', // 'idle' | 'connecting' | 'open' | 'reconnecting' | 'unreachable'
-  unreachableReason: null, // 'room-not-found' | 'timeout' | 'broker-down' — set with connectionStatus 'unreachable'
+  unreachableReason: null, // 'room-not-found' | 'timeout' | 'broker-down' | 'removed' | 'room-full' — set with connectionStatus 'unreachable'
   lastReveal: null, // { year, title, artist, winners, submissions } — set on reveal, cleared on next round
   isController: false, // host delegated game controls to this phone
   autoCountdownEndsAt: null, // epoch ms when AUTO-CONTINUE will roll the next round; null = inactive

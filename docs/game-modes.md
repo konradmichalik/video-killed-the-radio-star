@@ -26,9 +26,9 @@ Open the sheet (Open button in the bar) and tap **End game** to leave the mode.
 ## Connected — multi-device WebRTC quiz
 
 Phones join the TV via QR code and submit a **year guess** per round; the
-player(s) closest to the actual release year score the point. No hard player
-cap is currently enforced in code — practical limit is the PeerJS broker's
-connection budget.
+player(s) closest to the actual release year score the point. Up to 16
+connected players; the host turns further phones away. A player removed by the
+host can't rejoin that room.
 
 - **Host (TV):** opens the GameSheet → the **ROOM** tab shows the room code,
   QR code, join URL and a live players list. The **GAME** tab drives rounds

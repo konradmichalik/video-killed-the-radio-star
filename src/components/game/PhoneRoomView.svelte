@@ -5,6 +5,7 @@
   import YearInput from './YearInput.svelte';
   import NetworkBadge from './NetworkBadge.svelte';
   import { trapFocus } from '../../lib/a11y.js';
+  import { MAX_PLAYERS, MAX_NAME_LENGTH } from '../../lib/constants.js';
 
   export let player; // {id, name}
   export let roomCode;
@@ -12,7 +13,7 @@
   export let scoreboard = [];
   export let mySubmission = null;
   export let connectionStatus = 'open';
-  export let unreachableReason = null; // 'room-not-found' | 'timeout' | 'broker-down'
+  export let unreachableReason = null; // key of unreachableCopy
   export let lastReveal = null; // { year, title, artist, winners, submissions, points }
   export let yearMin = 1900;
   export let yearMax = new Date().getFullYear();
@@ -129,6 +130,14 @@
       title: 'Connection service unavailable',
       text: 'The signaling server could not be reached. Check your internet connection and try again.',
     },
+    removed: {
+      title: 'You were removed',
+      text: 'The host removed you from this room.',
+    },
+    'room-full': {
+      title: 'Room is full',
+      text: `This room already has ${MAX_PLAYERS} players. Try again when someone leaves.`,
+    },
   };
   $: unreachableInfo = unreachableCopy[unreachableReason] || unreachableCopy.timeout;
 
@@ -158,7 +167,7 @@
     </div>
     {#if editingName}
       <div class="name-row">
-        <input bind:value={nameDraft} placeholder="Your name" maxlength="20" />
+        <input bind:value={nameDraft} placeholder="Your name" maxlength={MAX_NAME_LENGTH} />
         <button class="save" on:click={saveName}>Save</button>
       </div>
     {:else}
@@ -179,7 +188,9 @@
       <div class="unreachable-card" role="alert">
         <p class="unreachable-title">{unreachableInfo.title}</p>
         <p class="unreachable-text">{unreachableInfo.text}</p>
-        <button class="retry" type="button" on:click={retry}>Try again</button>
+        {#if unreachableReason !== 'removed'}
+          <button class="retry" type="button" on:click={retry}>Try again</button>
+        {/if}
       </div>
     {:else if sessionEnded}
       <div class="reveal-card ended">
