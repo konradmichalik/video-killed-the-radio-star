@@ -45,7 +45,8 @@ jobs:
   # Real multiplayer + touch E2E. Hermetic: local PeerJS broker, stubbed YouTube.
   e2e:
     name: E2E (Chromium)
-    runs-on: ubuntu-latest
+    # Playwright supports new Ubuntu images with a delay; don't follow -latest.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
