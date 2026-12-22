@@ -5,15 +5,13 @@
   import { checkBrokerReachable } from '../../lib/multiplayer/peer.js';
   import { startMode } from '../../lib/multiplayer/host.js';
 
-  // Probe the PeerJS broker on first mount so the "Open room" CTA can be
-  // disabled before the user wastes 8s on a doomed `hostRoom()` attempt. We
-  // keep the result in the store across re-mounts so closing/reopening the
-  // sheet doesn't re-probe — the broker either works for the whole session
-  // or the user needs to reload anyway.
+  // Probe the broker so "Open room" can be disabled before the user wastes 8 s
+  // on a doomed attempt. A success is kept for the session; a failure is checked
+  // again every time the sheet shows this view, because brokers come back.
   onMount(async () => {
-    if ($brokerReachable !== null) return;
-    const ok = await checkBrokerReachable();
-    brokerReachable.set(ok);
+    if ($brokerReachable) return;
+    brokerReachable.set(null);
+    brokerReachable.set(await checkBrokerReachable());
   });
 
   $: connectedDisabled = $brokerReachable === false;

@@ -34,7 +34,7 @@ import {
   nextRound as reduceNextRound,
   submitGuess as reduceSubmit,
   setController as reduceController,
-  endSession,
+  EMPTY_ROOM,
   addPlayer,
   markPlayerDisconnected,
 } from './state.js';
@@ -330,7 +330,8 @@ export function leaveGame() {
   if (get(gameMode) === 'connected') {
     closeConnectedRoom();
   }
-  room.update((s) => endSession(s));
+  // The next room starts empty: its code is new, so nobody carries over.
+  room.set(EMPTY_ROOM);
   gameMode.set(null);
   hostedRoom.set(null);
   finalPlayers.set(null);
