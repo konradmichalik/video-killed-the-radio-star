@@ -138,87 +138,120 @@ export async function hostRoom(roomId, handlers = {}) {
   };
 }
 
+// Joins a room and keeps the link alive. Resolves once our own peer is
+// registered with the broker (throws if that first registration fails).
+//
+// Only the data channel matters once it is open: losing just the broker socket
+// (phone slept, broker blip) is ignored, because the P2P link keeps working.
+// When the channel itself dies, the whole peer is thrown away and the join runs
+// again from scratch with the same id — a disconnected PeerJS peer can't open
+// new connections, and a fresh join is the path that is known to work.
+//
+// onUnreachable(reason) is terminal until retryNow(): 'room-not-found' (host
+// not on the broker: wrong code or closed room), 'timeout' (WebRTC could not
+// connect), 'broker-down'.
 export async function joinRoom(roomId, ownPeerId, handlers = {}) {
   const Peer = await loadPeer();
-  const peer = new Peer(ownPeerId, PEER_OPTIONS);
-  await waitForOpen(peer);
+  // A stable token lets the broker hand our id back to us when it hasn't
+  // noticed yet that the previous socket is dead (else: "ID is taken").
+  const options = { ...PEER_OPTIONS, token: globalThis.crypto.randomUUID() };
 
+  let peer = null;
+  let conn = null;
+  let timer = null; // connect timeout or pending retry, never both
   let attempts = 0;
-  let connectTimeout = null;
-  let opened = false;
+  let everOpened = false;
+  let closed = false;
 
-  // After the broker is open, errors arrive on the peer instance. The
-  // important one is `peer-unavailable` — PeerJS emits it when the target
-  // peer id doesn't exist on the broker (host hasn't opened the room yet
-  // or the roomId is mistyped). Without this handler the connection sits
-  // on 'connecting' indefinitely because conn.on('open') never fires.
-  // onUnreachable receives a reason ('room-not-found' | 'timeout') so the
-  // UI can tell "wrong/closed room" apart from "network blocks WebRTC".
-  peer.on('error', (err) => {
-    if (err?.type === 'peer-unavailable') {
-      clearTimeout(connectTimeout);
-      handlers.onUnreachable?.('room-not-found');
-    } else {
-      handlers.onError?.(err);
-    }
-  });
-
-  function armConnectTimeout() {
-    clearTimeout(connectTimeout);
-    connectTimeout = setTimeout(() => {
-      // Belt-and-braces fallback for the cases where PeerJS doesn't surface
-      // an error (WebRTC ICE failure on strict / symmetric-NAT networks the
-      // bundled STUN can't traverse). Without this the spinner stays on
-      // forever; with it we surface 'unreachable' so the user can retry.
-      if (!opened) handlers.onUnreachable?.('timeout');
-    }, PEER_CONNECT_TIMEOUT_MS);
+  // Handlers of a discarded peer check `peer !== p` and stay silent.
+  function teardown() {
+    clearTimeout(timer);
+    timer = null;
+    const old = peer;
+    peer = conn = null;
+    old?.destroy();
   }
 
-  let conn = peer.connect(roomId, { reliable: true });
-  armConnectTimeout();
-
-  const wire = () => {
-    conn.on('open', () => {
-      opened = true;
-      clearTimeout(connectTimeout);
-      handlers.onOpen?.();
-    });
-    conn.on('data', (raw) => handlers.onMessage?.(raw));
-    conn.on('close', () => {
-      opened = false;
-      handlers.onClose?.();
-    });
-    conn.on('error', (err) => handlers.onError?.(err));
-  };
-  wire();
-
-  function reconnect() {
-    if (attempts >= PEER_RECONNECT_BACKOFF_MS.length) {
-      handlers.onUnreachable?.('timeout');
+  function fail(reason) {
+    teardown();
+    // A first join that fails is reported right away; retrying a mistyped code
+    // would only delay the message.
+    if (!everOpened || attempts >= PEER_RECONNECT_BACKOFF_MS.length) {
+      handlers.onUnreachable?.(reason);
       return;
     }
-    const delay = PEER_RECONNECT_BACKOFF_MS[attempts++];
-    handlers.onReconnecting?.(attempts, delay);
-    setTimeout(() => {
-      conn = peer.connect(roomId, { reliable: true });
-      armConnectTimeout();
-      wire();
-    }, delay);
+    handlers.onReconnecting?.();
+    timer = setTimeout(rejoin, PEER_RECONNECT_BACKOFF_MS[attempts++]);
   }
 
-  peer.on('disconnected', () => reconnect());
+  async function dial() {
+    const p = (peer = new Peer(ownPeerId, options));
+    await waitForOpen(p);
+    if (peer !== p) return;
+
+    p.on('error', (err) => {
+      if (peer !== p) return;
+      if (err?.type === 'peer-unavailable') fail('room-not-found');
+      else handlers.onError?.(err);
+    });
+    p.on('disconnected', () => {
+      if (peer === p && !conn?.open) fail('broker-down');
+    });
+
+    const c = (conn = p.connect(roomId, { reliable: true }));
+    // Fallback for failures PeerJS doesn't surface (ICE on strict networks).
+    timer = setTimeout(() => fail('timeout'), PEER_CONNECT_TIMEOUT_MS);
+    c.on('open', () => {
+      if (conn !== c) return;
+      clearTimeout(timer);
+      timer = null;
+      everOpened = true;
+      attempts = 0;
+      handlers.onOpen?.();
+    });
+    c.on('data', (raw) => {
+      if (conn === c) handlers.onMessage?.(raw);
+    });
+    c.on('close', () => {
+      if (conn === c) fail('timeout');
+    });
+    c.on('error', (err) => handlers.onError?.(err));
+  }
+
+  function rejoin() {
+    timer = null;
+    const attempt = dial();
+    const p = peer;
+    attempt.catch(() => {
+      if (peer === p) fail('broker-down');
+    });
+  }
+
+  try {
+    await dial();
+  } catch (err) {
+    teardown();
+    throw err;
+  }
 
   return {
+    /** Returns false when the message could not be sent. */
     send(message) {
-      if (conn && conn.open) conn.send(message);
+      if (!conn?.open) return false;
+      conn.send(message);
+      return true;
+    },
+    /** Skip the backoff (phone woke up, network is back). No-op while connected or dialing. */
+    retryNow() {
+      if (closed || peer) return;
+      clearTimeout(timer);
+      attempts = 0;
+      handlers.onReconnecting?.();
+      rejoin();
     },
     close() {
-      clearTimeout(connectTimeout);
-      try {
-        peer.destroy();
-      } catch {
-        /* ignore */
-      }
+      closed = true;
+      teardown();
     },
   };
 }

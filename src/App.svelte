@@ -143,7 +143,6 @@
           );
         },
         onMessage: (raw) => onTvMessage(raw),
-        onClose: () => phoneRoom.update((s) => ({ ...s, connectionStatus: 'reconnecting' })),
         onReconnecting: () => phoneRoom.update((s) => ({ ...s, connectionStatus: 'reconnecting' })),
         onUnreachable: (reason) => unreachable(reason || 'timeout'),
       });
@@ -164,7 +163,15 @@
         session: msg.payload.sessionState,
         scoreboard: msg.payload.scoreboard || [],
         yearRange: msg.payload.yearRange || { min: 1900, max: new Date().getFullYear() },
+        // Whatever happened while we were away: drop state of an older round.
+        ...(msg.payload.sessionState?.round === s.session?.round
+          ? {}
+          : { mySubmission: null, lastReveal: null }),
       }));
+      // A guess made while offline is still owed to the host. Re-sending one
+      // that did arrive is harmless — it overwrites itself.
+      const { session, mySubmission } = get(phoneRoom);
+      if (session?.phase === 'guessing' && mySubmission) sendGuess(mySubmission.year);
     } else if (msg.type === 'round') {
       phoneRoom.update((s) => ({
         ...s,
@@ -182,7 +189,10 @@
     } else if (msg.type === 'score') {
       phoneRoom.update((s) => ({ ...s, scoreboard: msg.payload.scoreboard || [] }));
     } else if (msg.type === 'end') {
-      phoneRoom.update((s) => ({ ...s, session: null }));
+      // The host closes the room after this, so don't try to get back in.
+      phoneClient?.close();
+      phoneClient = null;
+      phoneRoom.update((s) => ({ ...s, session: null, connectionStatus: 'idle' }));
     } else if (msg.type === 'control') {
       phoneRoom.update((s) => ({ ...s, isController: !!msg.payload.granted }));
     } else if (msg.type === 'autocountdown') {
@@ -204,8 +214,19 @@
   }
 
   function onPhoneGuess(e) {
-    phoneClient?.send(encode('guess', { year: e.detail.year }));
-    phoneRoom.update((s) => ({ ...s, mySubmission: { year: e.detail.year } }));
+    sendGuess(e.detail.year);
+  }
+
+  // `sent: false` = kept on the phone and delivered with the next welcome.
+  function sendGuess(year) {
+    const sent = phoneClient?.send(encode('guess', { year })) ?? false;
+    phoneRoom.update((s) => ({ ...s, mySubmission: { year, sent } }));
+  }
+
+  // Phones drop the link while locked or roaming; get back in without waiting
+  // for the backoff once the page is visible / the network is up again.
+  function onPhoneAwake() {
+    if (document.visibilityState === 'visible') phoneClient?.retryNow();
   }
 
   function onPhoneCommand(e) {
@@ -800,7 +821,8 @@
   }
 </script>
 
-<svelte:window on:keydown={onKey} />
+<svelte:window on:keydown={onKey} on:online={onPhoneAwake} />
+<svelte:document on:visibilitychange={onPhoneAwake} />
 
 {#if isPhoneMode}
   <PhoneShell on:setName={onPhoneSetName} on:guess={onPhoneGuess} on:command={onPhoneCommand} />

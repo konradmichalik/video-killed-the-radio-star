@@ -54,6 +54,46 @@ async function stubExternals(context) {
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
 }
 
+// Per-page switch for the signaling link: sockets are proxied to the local
+// broker, so a spec can cut them and refuse new ones without a server restart.
+async function proxyBroker(context) {
+  const broker = { up: true, sockets: new Set() };
+  await context.routeWebSocket(/\/peerjs\?/, (ws) => {
+    if (!broker.up) return ws.close();
+    broker.sockets.add({ ws, server: ws.connectToServer() });
+  });
+  await context.route(/\/peerjs\/id/, (route) => (broker.up ? route.continue() : route.abort()));
+  return broker;
+}
+const brokers = new WeakMap();
+
+/** Cut the page's broker connection; `up: false` keeps it down until restored. */
+export async function setBroker(page, up) {
+  const broker = brokers.get(page);
+  broker.up = up;
+  if (up) return;
+  for (const { ws, server } of broker.sockets) {
+    await server.close();
+    await ws.close();
+  }
+  broker.sockets.clear();
+}
+
+// Remember peer connections so a spec can kill the P2P link to a phone.
+const trackPeerConnections = () => {
+  const Native = window.RTCPeerConnection;
+  window.__pcs = [];
+  window.RTCPeerConnection = class extends Native {
+    constructor(...args) {
+      super(...args);
+      window.__pcs.push(this);
+    }
+  };
+};
+
+/** Drop every P2P link of the given page (Wi-Fi loss, seen from the other side). */
+export const dropLinks = (page) => page.evaluate(() => window.__pcs.forEach((pc) => pc.close()));
+
 /** Swipe up on the touch overlay — the gesture that opens the TV Guide. */
 export async function swipeUp(page) {
   const { width, height } = page.viewportSize();
@@ -105,7 +145,10 @@ export const test = base.extend({
       const context = await browser.newContext(devices[descriptor]);
       contexts.push(context);
       await stubExternals(context);
+      await context.addInitScript(trackPeerConnections);
+      const broker = await proxyBroker(context);
       const page = await context.newPage();
+      brokers.set(page, broker);
       page.on('pageerror', (e) => errors.push(e.message));
       return page;
     });

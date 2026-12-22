@@ -1,6 +1,10 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { checkBrokerReachable, joinRoom } from '../../src/lib/multiplayer/peer.js';
-import { PEER_CONNECT_TIMEOUT_MS, ICE_SERVERS } from '../../src/lib/constants.js';
+import {
+  PEER_CONNECT_TIMEOUT_MS,
+  PEER_RECONNECT_BACKOFF_MS,
+  ICE_SERVERS,
+} from '../../src/lib/constants.js';
 
 // Minimal in-memory stand-in for the peerjs Peer class. Emits 'open' on a
 // microtask so waitForOpen resolves after handlers are registered, exactly
@@ -39,7 +43,9 @@ const { FakePeer } = vi.hoisted(() => {
       this.connections.push(conn);
       return conn;
     }
-    destroy() {}
+    destroy() {
+      this.destroyed = true;
+    }
   }
   return { FakePeer };
 });
@@ -142,5 +148,79 @@ describe('joinRoom unreachable reasons', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('joinRoom reconnect', () => {
+  const latest = () => FakePeer.instances.at(-1);
+  const openLatest = () => {
+    const conn = latest().connections.at(-1);
+    conn.open = true;
+    conn.emit('open');
+    return conn;
+  };
+  const handlers = () => ({ onOpen: vi.fn(), onReconnecting: vi.fn(), onUnreachable: vi.fn() });
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  async function joined() {
+    const h = handlers();
+    const client = await joinRoom('VKTRS-ABCD', 'VKTRS-PEER-r', h);
+    return { h, client, peer: latest(), conn: openLatest() };
+  }
+
+  it('keeps using the open channel when only the broker socket drops', async () => {
+    const { h, client, peer, conn } = await joined();
+    conn.send = vi.fn();
+    peer.emit('disconnected');
+    expect(client.send('guess')).toBe(true);
+    expect(conn.send).toHaveBeenCalledWith('guess');
+    expect(peer.destroyed).toBeUndefined();
+    expect(h.onReconnecting).not.toHaveBeenCalled();
+  });
+
+  it('rejoins with a fresh peer, same id and token, when the channel closes', async () => {
+    const { h, client, peer, conn } = await joined();
+    conn.open = false;
+    conn.emit('close');
+    expect(peer.destroyed).toBe(true);
+    expect(client.send('guess')).toBe(false);
+    expect(h.onReconnecting).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(PEER_RECONNECT_BACKOFF_MS[0]);
+    expect(latest()).not.toBe(peer);
+    expect(latest().id).toBe(peer.id);
+    expect(latest().options.token).toBe(peer.options.token);
+    openLatest();
+    expect(h.onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after the backoff list, and retryNow starts over', async () => {
+    const { h, client, conn } = await joined();
+    conn.emit('close');
+    for (const delay of PEER_RECONNECT_BACKOFF_MS) {
+      expect(h.onUnreachable).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(delay);
+      latest().emit('error', { type: 'peer-unavailable' });
+    }
+    expect(h.onUnreachable.mock.calls).toEqual([['room-not-found']]);
+
+    client.retryNow();
+    await vi.advanceTimersByTimeAsync(0);
+    openLatest();
+    expect(h.onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores retryNow while connected, and does not rejoin after close()', async () => {
+    const { h, client, conn } = await joined();
+    const count = FakePeer.instances.length;
+    client.retryNow();
+    client.close();
+    conn.emit('close');
+    client.retryNow();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakePeer.instances.length).toBe(count);
+    expect(h.onReconnecting).not.toHaveBeenCalled();
   });
 });
