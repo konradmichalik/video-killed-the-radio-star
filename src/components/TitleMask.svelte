@@ -1,9 +1,9 @@
 <script>
   import { fade } from 'svelte/transition';
-  import { hintsOn } from '../lib/stores.js';
+  import { songInfoVisible } from '../lib/stores.js';
 </script>
 
-{#if !$hintsOn}
+{#if !$songInfoVisible}
   <div class="title-mask" aria-hidden="true" transition:fade={{ duration: 200 }}></div>
 {/if}
 

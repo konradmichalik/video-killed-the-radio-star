@@ -16,7 +16,7 @@
     loadError,
     revealNowPlaying,
     currentVideo,
-    hintsOn,
+    songInfoVisible,
     devMode,
     videoReviews,
     skipReviewedOk,
@@ -353,7 +353,7 @@
   </main>
 
   <div class="sr-only" aria-live="polite" aria-atomic="true">
-    {#if $started && $hintsOn && $currentVideo}
+    {#if $started && $songInfoVisible && $currentVideo}
       Now playing: {$currentVideo.artist} – {$currentVideo.title}, {$currentVideo.year}
     {/if}
   </div>
