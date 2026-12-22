@@ -3,25 +3,17 @@
   import Sheet from '../Sheet.svelte';
   import ModeSelector from './ModeSelector.svelte';
   import HostRoomView from './HostRoomView.svelte';
-  import { gameMode, room, guessStats } from '../../lib/stores.js';
+  import { gameMode, guessStats } from '../../lib/stores.js';
+  import { endGame } from '../../lib/multiplayer/host.js';
   import { hitRate } from '../../lib/game.js';
   import { createEventDispatcher } from 'svelte';
 
   export let open = false;
-  export let roomCode = null;
-  export let joinUrl = '';
-  export let roomError = false;
-  export let brokerStatus = 'connecting';
 
   const dispatch = createEventDispatcher();
-  const close = () => dispatch('close');
-
-  // Bubble all sub-events to the parent (App.svelte) so it can drive
-  // the actual game lifecycle (peerjs, player, lower-third visibility).
-  const forward = (name) => (e) => dispatch(name, e.detail || {});
 </script>
 
-<Sheet {open} label="Game mode" accent="var(--accent-2)" on:close={close}>
+<Sheet {open} label="Game mode" accent="var(--accent-2)" on:close={() => dispatch('close')}>
   <svelte:fragment slot="title">
     <span class="sheet-wordmark" aria-hidden="true">
       <span class="sheet-wm-1">VIDEO KILLED</span>
@@ -31,26 +23,9 @@
   </svelte:fragment>
 
   {#if $gameMode === null}
-    <ModeSelector on:start={forward('startMode')} />
+    <ModeSelector />
   {:else if $gameMode === 'connected'}
-    <HostRoomView
-      {roomCode}
-      {joinUrl}
-      {roomError}
-      {brokerStatus}
-      players={$room.players}
-      submissions={$room.submissions}
-      session={$room.session}
-      connectedCount={$room.players.filter((p) => p.connected).length}
-      on:startRound={forward('startRound')}
-      on:reveal={forward('reveal')}
-      on:nextRound={forward('nextRound')}
-      on:end={forward('endSession')}
-      on:scoreChange={forward('scoreChange')}
-      on:kick={forward('kick')}
-      on:setController={forward('setController')}
-      on:cancelCountdown={forward('cancelCountdown')}
-    />
+    <HostRoomView />
   {:else if $gameMode === 'solo'}
     <!-- Solo plays via the GuessGame bar bottom-center (Reveal + self-rate).
          The sheet shows running stats (analogous to Connected's scoreboard)
@@ -75,7 +50,7 @@
           <dd>{$guessStats.played ? `${hitRate($guessStats)}%` : '—'}</dd>
         </div>
       </dl>
-      <button class="btn-brutal-ghost" on:click={() => dispatch('endSession')}>End game</button>
+      <button class="btn-brutal-ghost" on:click={endGame}>End game</button>
     </section>
   {/if}
 </Sheet>

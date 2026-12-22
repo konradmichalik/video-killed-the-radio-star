@@ -54,7 +54,7 @@ The GAME tab exposes two independent auto-advance toggles:
 
 - **AUTO-START** (`autoStartRound`, key `vktrs-auto-start`) — automatically
   starts a new round when a fresh track settles into the player (phase
-  `idle`) and at least one player is connected. `armAutoStart` in `App.svelte` polls until the track is stable
+  `idle`) and at least one player is connected. `armAutoStart` in `multiplayer/host.js` polls until the track is stable
   before firing (`AUTO_ADVANCE_POLL_MS` cadence, `AUTO_ADVANCE_TRACK_TIMEOUT_MS`
   safety-net timeout).
 - **AUTO-CONTINUE** (`autoAdvanceReveal`, key `vktrs-auto-advance`) —
@@ -141,7 +141,8 @@ stays slim.
     `reveal`, `nextRound`, …), pure and unit-tested.
   - `multiplayer/scoring.js` — `closestYearWinners`, unit-tested.
   - `multiplayer/room.js` — room ID generator/validator.
-- **Side-effectful**: `multiplayer/peer.js` (PeerJS host/client wrappers),
+- **Side-effectful**: `multiplayer/host.js` (TV-side game logic),
+  `multiplayer/client.js` (phone side), `multiplayer/peer.js` (PeerJS host/client wrappers),
   `multiplayer/protocol.js` (typed encode/parse, `PROTOCOL_VERSION = 2`).
 - **UI**: `components/GuessGame.svelte` (Solo bar), `components/game/`
   (`GameSheet`, `HostRoomView`, `PhoneRoomView`, `FloatingControls`,

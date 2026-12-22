@@ -20,12 +20,15 @@ src/
     a11y.js                 focus-trap / focus-on-mount actions
     wakelock.js             keep the screen awake
     fullscreen.js           fullscreen request
-    multiplayer/            Connected-mode WebRTC layer
+    multiplayer/            Game modes + Connected-mode WebRTC layer
+      host.js               TV side: room, rounds, auto-advance, broadcasts
+      client.js             phone side: join, guesses, controller commands
+      admission.js          checks on what phones send (pure)
       state.js              pure room reducer (round / reveal / nextRound)
       scoring.js            closestYearWinners (pure)
       protocol.js           typed encode/parse for peer messages
       peer.js               PeerJS host/client wrappers (side-effectful)
-      room.js               room ID generator/validator
+      room.js               room ID generator/validator, broker peer ids
       identity.js           phone-side player identity (localStorage)
   components/
     StartScreen · CrtOverlay · ChannelStatic · LowerThird · UpNext
@@ -35,7 +38,7 @@ src/
       GameSheet · LazyGameSheet · ModeSelector · HostRoomView
       PhoneRoomView · PhoneShell · FloatingControls · Scoreboard
       PlayerList · RevealOverlay · EndGameCelebration · YearInput
-      NetworkBadge
+      NetworkBadge · ConfirmDialog
 public/
   videos.json               the "database"
   manifest.json             PWA manifest

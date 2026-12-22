@@ -3,17 +3,12 @@
   Full-viewport phone container for connected game mode.
   Replaces the Sheet wrapper so the experience feels like a dedicated app:
   VKTRS app icon top-left, wordmark top-right, PhoneRoomView in the middle,
-  safe-area padding at the bottom. Keeps the same event surface so
-  App.svelte wiring is unchanged.
+  safe-area padding at the bottom. 
 -->
 <script>
   import { phoneRoom } from '../../lib/stores.js';
   import PhoneRoomView from './PhoneRoomView.svelte';
   import VktrsIcon from '../VktrsIcon.svelte';
-  import { createEventDispatcher } from 'svelte';
-
-  const dispatch = createEventDispatcher();
-  const forward = (name) => (e) => dispatch(name, e.detail || {});
 </script>
 
 <div class="phone-shell" role="main" aria-label="Game mode">
@@ -40,9 +35,6 @@
       yearMax={$phoneRoom.yearRange?.max}
       isController={$phoneRoom.isController}
       autoCountdownEndsAt={$phoneRoom.autoCountdownEndsAt}
-      on:setName={forward('setName')}
-      on:guess={forward('guess')}
-      on:command={forward('command')}
     />
   </div>
 </div>

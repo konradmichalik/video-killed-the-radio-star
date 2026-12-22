@@ -214,6 +214,12 @@ export const gameMode = writable(null);
 
 // TV-side room state. Source of truth for the connected game.
 export const room = writable(EMPTY_ROOM);
+// How phones reach that room: { code, joinUrl, error, brokerStatus }, null when
+// not hosting. `error` = the room could not be opened, so the code is dead.
+// `brokerStatus` = 'connecting' | 'open' | 'reconnecting' | 'unreachable'.
+export const hostedRoom = writable(null);
+// Final standings while the end-of-game celebration is up, else null.
+export const finalPlayers = writable(null);
 
 // Phone-side mirror. Slim subset of room + own input state.
 export const phoneRoom = writable({

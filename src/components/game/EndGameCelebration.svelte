@@ -2,7 +2,7 @@
 <!--
   Full-screen "winner!" curtain shown on the TV when the host taps End game
   in Connected mode. The actual session teardown is deferred until the user
-  dismisses this overlay (see triggerEndGame / finalizeEndGame in App.svelte)
+  dismisses this overlay (see endGame / leaveGame in multiplayer/host.js)
   so the scoreboard snapshot still reflects the final standings.
 -->
 <script>
