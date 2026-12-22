@@ -1,19 +1,21 @@
 <script>
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { trapFocus } from '../lib/a11y.js';
 
-  export let open = false;
-  export let label; // aria-label (accessible name)
-  export let heading = ''; // visible title; override with the "title" slot
-  export let accent = 'var(--accent)'; // top border colour
-  // When set (non-empty), render a back arrow next to the close button that
-  // dispatches a `back` event. Consumers wire that to re-open whichever sheet
-  // navigated here (typically the TV Guide). Pass an accessible aria-label.
-  export let backLabel = '';
-
-  const dispatch = createEventDispatcher();
-  const close = () => dispatch('close');
-  const back = () => dispatch('back');
+  let {
+    open = false,
+    label, // aria-label (accessible name)
+    heading = '', // visible title; override with the `title` snippet
+    accent = 'var(--accent)', // top border colour
+    // When set, render a back arrow next to the close button that calls `onback`,
+    // typically to re-open the TV Guide. Pass an accessible aria-label.
+    backLabel = '',
+    onclose,
+    onback,
+    title,
+    actions,
+    children,
+  } = $props();
 
   // CSS slide-up needs a prior frame at translateY(110%) for the transition
   // to interpolate from. Permanently-mounted sheets get that for free (they
@@ -21,17 +23,21 @@
   // LazyGameSheet behind an {#if}) would otherwise render directly at the
   // open state and skip the animation. Defer the open class by one rAF so
   // the closed state commits first.
-  let mounted = false;
+  let mounted = $state(false);
   onMount(() => {
     requestAnimationFrame(() => {
       mounted = true;
     });
   });
-  $: visibleOpen = mounted && open;
+  let visibleOpen = $derived(mounted && open);
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-<div class="sheet-root" class:open={visibleOpen} inert={!visibleOpen || undefined} on:click={close}>
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div
+  class={['sheet-root', visibleOpen && 'open']}
+  inert={!visibleOpen || undefined}
+  onclick={(e) => e.target === e.currentTarget && onclose()}
+>
   <div
     class="sheet"
     role="dialog"
@@ -39,15 +45,14 @@
     aria-label={label}
     tabindex="-1"
     style="--sheet-accent: {accent}"
-    use:trapFocus={open}
-    on:click|stopPropagation
+    {@attach open && trapFocus}
   >
     <div class="sheet-head">
-      <slot name="title">{heading}</slot>
+      {#if title}{@render title()}{:else}{heading}{/if}
       <div class="sheet-actions">
-        <slot name="actions" />
+        {@render actions?.()}
         {#if backLabel}
-          <button class="icon-btn" type="button" aria-label={backLabel} on:click={back}>
+          <button class="icon-btn" type="button" aria-label={backLabel} onclick={onback}>
             <svg
               viewBox="0 0 24 24"
               width="14"
@@ -63,10 +68,11 @@
             </svg>
           </button>
         {/if}
-        <button class="icon-btn" type="button" aria-label="Close" on:click={close}>&#x2715;</button>
+        <button class="icon-btn" type="button" aria-label="Close" onclick={onclose}>&#x2715;</button
+        >
       </div>
     </div>
-    <slot />
+    {@render children?.()}
   </div>
 </div>
 

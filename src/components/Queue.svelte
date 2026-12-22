@@ -12,38 +12,33 @@
   import { loadQueue, resetErrors } from '../lib/player.js';
   import Sheet from './Sheet.svelte';
 
-  let items = [];
-  let lastOpen = false;
+  let items = $state.raw([]); // replaced as a whole, never mutated
 
   // The queue is usually the whole catalogue; rendering 1000+ rows is slow on
   // tablets. Start with what plays next and offer the rest on demand.
   const UPCOMING = 100;
-  let from = 0;
-  let showAll = false;
-  $: visible = showAll ? items : items.slice(from, from + 1 + UPCOMING);
-  $: offset = showAll ? 0 : from;
+  let from = $state(0);
+  let showAll = $state(false);
+  // [track, position in the whole queue]
+  let rows = $derived(
+    items.map((track, i) => [track, i]).slice(...(showAll ? [0] : [from, from + 1 + UPCOMING])),
+  );
 
   // snapshot the live queue each time the panel opens
-  $: if ($queueOpen !== lastOpen) {
-    if ($queueOpen) {
-      items = [...$playlist];
-      from = $index;
-      showAll = false;
-    }
-    lastOpen = $queueOpen;
-  }
+  $effect(() => {
+    if (!$queueOpen) return;
+    items = [...get(playlist)];
+    from = get(index);
+    showAll = false;
+  });
 
-  $: nowId = $currentVideo ? $currentVideo.video_id : null;
+  let nowId = $derived($currentVideo ? $currentVideo.video_id : null);
 
-  function moveUp(i) {
-    if (i <= 0) return;
-    [items[i - 1], items[i]] = [items[i], items[i - 1]];
-    items = [...items];
-  }
-  function moveDown(i) {
-    if (i >= items.length - 1) return;
-    [items[i + 1], items[i]] = [items[i], items[i + 1]];
-    items = [...items];
+  function swap(i, j) {
+    if (i < 0 || j >= items.length) return;
+    const next = [...items];
+    [next[i], next[j]] = [next[j], next[i]];
+    items = next;
   }
   function remove(i) {
     if (items.length <= 1) return; // keep at least one track
@@ -53,11 +48,7 @@
     // unfavourites the track so the user can prune their personal channel
     // directly from here.
     if (get(favoritesMode) && removed?.video_id) {
-      favorites.update((s) => {
-        const next = new Set(s);
-        next.delete(removed.video_id);
-        return next;
-      });
+      favorites.update((s) => new Set([...s].filter((id) => id !== removed.video_id)));
     }
   }
 
@@ -79,57 +70,59 @@
   label="Queue — reorder and remove songs"
   accent="var(--accent-2)"
   backLabel="Back to TV Guide"
-  on:close={() => queueOpen.set(false)}
-  on:back={() => {
+  onclose={() => queueOpen.set(false)}
+  onback={() => {
     queueOpen.set(false);
     guideOpen.set(true);
   }}
 >
-  <svelte:fragment slot="title">
+  {#snippet title()}
     <span class="sheet-wordmark" aria-hidden="true">
       <span class="sheet-wm-1">VIDEO KILLED</span>
       <span class="sheet-wm-2">THE RADIO STAR</span>
     </span>
     <span class="sheet-subheading">QUEUE <small class="count">{items.length} tracks</small></span>
-  </svelte:fragment>
+  {/snippet}
 
   <ol class="rows">
-    {#each visible as t, k (t.video_id)}
-      {@const i = offset + k}
-      <li class="row" class:now={t.video_id === nowId}>
+    {#each rows as [t, i] (t.video_id)}
+      <li class={['row', t.video_id === nowId && 'now']}>
         <span class="pos">{t.video_id === nowId ? '▶' : i + 1}</span>
         <span class="meta">
           <span class="artist">{t.artist}</span>
           <span class="title">{t.title} · {t.year}</span>
         </span>
         <span class="ctrls">
-          <button type="button" aria-label="Move up" disabled={i === 0} on:click={() => moveUp(i)}
-            >▲</button
+          <button
+            type="button"
+            aria-label="Move up"
+            disabled={i === 0}
+            onclick={() => swap(i - 1, i)}>▲</button
           >
           <button
             type="button"
             aria-label="Move down"
             disabled={i === items.length - 1}
-            on:click={() => moveDown(i)}>▼</button
+            onclick={() => swap(i, i + 1)}>▼</button
           >
           <button
             type="button"
             class="rm"
             aria-label="Remove"
             disabled={items.length <= 1}
-            on:click={() => remove(i)}>✕</button
+            onclick={() => remove(i)}>✕</button
           >
         </span>
       </li>
     {/each}
   </ol>
-  {#if visible.length < items.length}
-    <button class="btn-brutal-ghost show-all" type="button" on:click={() => (showAll = true)}
+  {#if rows.length < items.length}
+    <button class="btn-brutal-ghost show-all" type="button" onclick={() => (showAll = true)}
       >Show all {items.length} tracks</button
     >
   {/if}
 
-  <button class="btn-brutal apply" type="button" on:click={apply}>Apply queue</button>
+  <button class="btn-brutal apply" type="button" onclick={apply}>Apply queue</button>
   <p class="note">Reordering/removing here is a one-off edit of the current queue (not saved).</p>
 </Sheet>
 

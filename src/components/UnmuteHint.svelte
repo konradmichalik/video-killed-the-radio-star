@@ -5,7 +5,7 @@
 </script>
 
 {#if $needsUnmute}
-  <button class="unmute" type="button" transition:fade={{ duration: 150 }} on:click={unmute}>
+  <button class="unmute" type="button" transition:fade={{ duration: 150 }} onclick={unmute}>
     <span class="ico">♪</span>
     TAP FOR SOUND
   </button>

@@ -1,23 +1,18 @@
 <!-- src/components/game/Scoreboard.svelte -->
 <script>
-  import { createEventDispatcher } from 'svelte';
+  let {
+    players = [], // [{id, name, score, connected}]
+    highlightId = null,
+    editable = false,
+    onscorechange, // (playerId, delta), only with `editable`
+  } = $props();
 
-  export let players = []; // [{id, name, score, connected}]
-  export let highlightId = null;
-  export let editable = false;
-
-  const dispatch = createEventDispatcher();
-
-  $: sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
-
-  function adjust(playerId, delta) {
-    dispatch('scoreChange', { playerId, delta });
-  }
+  let sorted = $derived([...players].sort((a, b) => (b.score || 0) - (a.score || 0)));
 </script>
 
 <ol class="scoreboard">
   {#each sorted as p, i (p.id)}
-    <li class:me={p.id === highlightId} class:offline={p.connected === false}>
+    <li class={[p.id === highlightId && 'me', p.connected === false && 'offline']}>
       <span class="rank">{i + 1}</span>
       <span class="name">{p.name || 'Player'}</span>
       <span class="score">{p.score || 0}</span>
@@ -27,14 +22,14 @@
             type="button"
             class="adj-btn"
             aria-label="Decrease score for {p.name || 'player'}"
-            on:click={() => adjust(p.id, -1)}
+            onclick={() => onscorechange(p.id, -1)}
             disabled={(p.score || 0) <= 0}>−</button
           >
           <button
             type="button"
             class="adj-btn"
             aria-label="Increase score for {p.name || 'player'}"
-            on:click={() => adjust(p.id, +1)}>+</button
+            onclick={() => onscorechange(p.id, +1)}>+</button
           >
         </span>
       {/if}

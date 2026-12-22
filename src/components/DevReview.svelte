@@ -10,26 +10,6 @@
   } from '../lib/stores.js';
   import { seekBy } from '../lib/player.js';
 
-  // Live progress across the whole catalog.
-  $: stats = (() => {
-    let ok = 0;
-    let issue = 0;
-    for (const r of Object.values($videoReviews)) {
-      if (!r.status) continue;
-      if (r.status === 'OK') ok++;
-      else issue++;
-    }
-    const total = $videos.length;
-    const reviewed = ok + issue;
-    return {
-      ok,
-      issue,
-      todo: Math.max(0, total - reviewed),
-      total,
-      pct: total ? Math.round((reviewed / total) * 100) : 0,
-    };
-  })();
-
   const STATUSES = [
     { value: 'OK', label: 'OK', title: 'real music video — fits the channel' },
     { value: 'LYRIC', label: 'LYRIC', title: 'lyric / visualizer video, not the original' },
@@ -44,15 +24,34 @@
     { value: 'DROP', label: 'DROP', title: 'drop — does not fit the MTV channel vibe' },
   ];
 
-  $: selectedStatus = STATUSES.find((s) => s.value === review.status);
-
-  $: id = $currentVideo?.video_id;
-  $: review = (id && $videoReviews[id]) || {};
-
   function setField(key, value) {
     if (!id) return;
     updateReview(id, { [key]: value });
   }
+  // Live progress across the whole catalog.
+  let stats = $derived(
+    (() => {
+      let ok = 0;
+      let issue = 0;
+      for (const r of Object.values($videoReviews)) {
+        if (!r.status) continue;
+        if (r.status === 'OK') ok++;
+        else issue++;
+      }
+      const total = $videos.length;
+      const reviewed = ok + issue;
+      return {
+        ok,
+        issue,
+        todo: Math.max(0, total - reviewed),
+        total,
+        pct: total ? Math.round((reviewed / total) * 100) : 0,
+      };
+    })(),
+  );
+  let id = $derived($currentVideo?.video_id);
+  let review = $derived((id && $videoReviews[id]) || {});
+  let selectedStatus = $derived(STATUSES.find((s) => s.value === review.status));
 </script>
 
 {#if $devMode && $currentVideo}
@@ -63,7 +62,7 @@
         type="button"
         class="close"
         aria-label="Close dev mode"
-        on:click={() => devMode.set(false)}>✕</button
+        onclick={() => devMode.set(false)}>✕</button
       >
     </header>
 
@@ -88,10 +87,10 @@
     </div>
 
     <div class="seek-row">
-      <button type="button" class="seek-btn" on:click={() => seekBy(10)} title="Skip ahead 10 s"
+      <button type="button" class="seek-btn" onclick={() => seekBy(10)} title="Skip ahead 10 s"
         >+10s</button
       >
-      <button type="button" class="seek-btn" on:click={() => seekBy(30)} title="Skip ahead 30 s"
+      <button type="button" class="seek-btn" onclick={() => seekBy(30)} title="Skip ahead 30 s"
         >+30s</button
       >
     </div>
@@ -103,7 +102,7 @@
       <input
         type="checkbox"
         checked={$skipReviewedOk}
-        on:change={(e) => skipReviewedOk.set(e.currentTarget.checked)}
+        onchange={(e) => skipReviewedOk.set(e.currentTarget.checked)}
       />
       skip OK
     </label>
@@ -115,7 +114,7 @@
       <input
         type="checkbox"
         checked={$skipReviewed}
-        on:change={(e) => skipReviewed.set(e.currentTarget.checked)}
+        onchange={(e) => skipReviewed.set(e.currentTarget.checked)}
       />
       unreviewed only
     </label>
@@ -126,14 +125,14 @@
         ><input
           type="checkbox"
           checked={!!review.spoilerTitle}
-          on:change={(e) => setField('spoilerTitle', e.currentTarget.checked)}
+          onchange={(e) => setField('spoilerTitle', e.currentTarget.checked)}
         /> shows title/artist</label
       >
       <label
         ><input
           type="checkbox"
           checked={!!review.spoilerYear}
-          on:change={(e) => setField('spoilerYear', e.currentTarget.checked)}
+          onchange={(e) => setField('spoilerYear', e.currentTarget.checked)}
         /> shows year</label
       >
     </fieldset>
@@ -141,14 +140,12 @@
     <fieldset>
       <legend>Status</legend>
       <div class="chips">
-        {#each STATUSES as s}
+        {#each STATUSES as s (s.value)}
           <button
             type="button"
-            class="chip"
-            class:on={review.status === s.value}
-            class:drop={s.value === 'DROP'}
+            class={['chip', review.status === s.value && 'on', s.value === 'DROP' && 'drop']}
             title={s.title}
-            on:click={() => setField('status', review.status === s.value ? null : s.value)}
+            onclick={() => setField('status', review.status === s.value ? null : s.value)}
             >{s.label}</button
           >
         {/each}
@@ -172,7 +169,7 @@
         placeholder="e.g. dQw4w9WgXcQ"
         maxlength="11"
         value={review.replacementId ?? ''}
-        on:input={(e) => setField('replacementId', e.currentTarget.value.trim() || null)}
+        oninput={(e) => setField('replacementId', e.currentTarget.value.trim() || null)}
       />
     </label>
 
@@ -182,7 +179,7 @@
         rows="2"
         placeholder="Free text…"
         value={review.notes ?? ''}
-        on:input={(e) => setField('notes', e.currentTarget.value)}
+        oninput={(e) => setField('notes', e.currentTarget.value)}
       ></textarea>
     </label>
 

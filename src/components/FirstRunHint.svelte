@@ -1,12 +1,10 @@
 <script>
   import { onMount, onDestroy } from 'svelte';
   import { fade } from 'svelte/transition';
-  import { helpHint } from '../lib/stores.js';
 
   const KEY = 'vktrs-onboarded';
-  let show = false;
+  let show = $state(false);
   let timer;
-  let lastTick = 0;
 
   function dismiss() {
     show = false;
@@ -39,12 +37,6 @@
     window.removeEventListener('pointerdown', dismiss);
     window.removeEventListener('keydown', dismiss);
   });
-
-  // explicit re-show via the "?" help button
-  $: if ($helpHint && $helpHint !== lastTick) {
-    lastTick = $helpHint;
-    reveal();
-  }
 </script>
 
 {#if show}

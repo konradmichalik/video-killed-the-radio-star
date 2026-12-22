@@ -13,20 +13,20 @@
   $gameMode === 'connected' && !gameSheetOpen.
 -->
 <script>
-  import { createEventDispatcher } from 'svelte';
   import { room } from '../../lib/stores.js';
   import { startRound, reveal, nextRound } from '../../lib/multiplayer/host.js';
 
-  const dispatch = createEventDispatcher();
-  $: phase = $room.session?.phase || 'idle';
-  $: round = $room.session?.round || 0;
-  $: connectedCount = ($room.players || []).filter((p) => p.connected).length;
-  $: submittedCount = Object.keys($room.submissions || {}).length;
-  $: startDisabled = connectedCount === 0;
+  let { onopen } = $props();
+
+  let phase = $derived($room.session?.phase || 'idle');
+  let round = $derived($room.session?.round || 0);
+  let connectedCount = $derived(($room.players || []).filter((p) => p.connected).length);
+  let submittedCount = $derived(Object.keys($room.submissions || {}).length);
+  let startDisabled = $derived(connectedCount === 0);
   // Everyone locked in — flips the Reveal CTA to the bug-yellow "ready" state so
   // the host notices at a glance, even with the GameSheet closed. Mirrors the
   // same cue in HostRoomView. `>=` covers a player submitting then dropping.
-  $: everyoneReady = connectedCount > 0 && submittedCount >= connectedCount;
+  let everyoneReady = $derived(connectedCount > 0 && submittedCount >= connectedCount);
 </script>
 
 <div class="game-bar" role="group" aria-label="Game round controls">
@@ -36,29 +36,23 @@
   </span>
 
   {#if phase === 'idle'}
-    <button class="game-bar__cta" type="button" on:click={startRound} disabled={startDisabled}>
+    <button class="game-bar__cta" type="button" onclick={startRound} disabled={startDisabled}>
       Start round
     </button>
   {:else if phase === 'guessing'}
     <button
-      class="game-bar__cta"
-      class:ready={everyoneReady}
+      class={['game-bar__cta', everyoneReady && 'ready']}
       type="button"
-      on:click={reveal}
+      onclick={reveal}
       aria-live="polite"
     >
       Reveal <span class="sub">({submittedCount}/{connectedCount})</span>
     </button>
   {:else}
-    <button class="game-bar__cta" type="button" on:click={nextRound}>Next round</button>
+    <button class="game-bar__cta" type="button" onclick={nextRound}>Next round</button>
   {/if}
 
-  <button
-    class="game-bar__ghost"
-    type="button"
-    aria-label="Open game sheet"
-    on:click={() => dispatch('open')}
-  >
+  <button class="game-bar__ghost" type="button" aria-label="Open game sheet" onclick={onopen}>
     Open
   </button>
 </div>

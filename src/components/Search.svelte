@@ -4,24 +4,20 @@
   import { loadQueue, resetErrors } from '../lib/player.js';
   import Sheet from './Sheet.svelte';
 
-  let query = '';
-  let highlight = 0;
-  let lastOpen = false;
+  let query = $state('');
+  let highlight = $state(0);
 
   // reset the field each time the panel opens
-  $: if ($searchOpen !== lastOpen) {
-    if ($searchOpen) {
-      query = '';
-      highlight = 0;
-    }
-    lastOpen = $searchOpen;
-  }
+  $effect(() => {
+    if (!$searchOpen) return;
+    query = '';
+    highlight = 0;
+  });
 
   // Single search pass; slice for display, count for the "X matches" hint.
-  $: allMatches = searchVideos($videos, query, Infinity);
-  $: results = allMatches.slice(0, 50);
-  $: totalMatches = allMatches.length;
-  $: if (highlight > results.length - 1) highlight = results.length ? results.length - 1 : 0;
+  let allMatches = $derived(searchVideos($videos, query, Infinity));
+  let results = $derived(allMatches.slice(0, 50));
+  let totalMatches = $derived(allMatches.length);
 
   function play(v) {
     if (!v) return;
@@ -55,19 +51,19 @@
   label="Search tracks"
   accent="var(--bug-yellow)"
   backLabel="Back to TV Guide"
-  on:close={() => searchOpen.set(false)}
-  on:back={() => {
+  onclose={() => searchOpen.set(false)}
+  onback={() => {
     searchOpen.set(false);
     guideOpen.set(true);
   }}
 >
-  <svelte:fragment slot="title">
+  {#snippet title()}
     <span class="sheet-wordmark" aria-hidden="true">
       <span class="sheet-wm-1">VIDEO KILLED</span>
       <span class="sheet-wm-2">THE RADIO STAR</span>
     </span>
     <span class="sheet-subheading">SEARCH</span>
-  </svelte:fragment>
+  {/snippet}
   <div class="field">
     <span class="prompt">&gt;</span>
     <input
@@ -75,8 +71,8 @@
       data-autofocus
       aria-label="Search tracks"
       bind:value={query}
-      on:input={() => (highlight = 0)}
-      on:keydown={onKeydown}
+      oninput={() => (highlight = 0)}
+      onkeydown={onKeydown}
       placeholder="artist, title, year, country…"
       role="combobox"
       aria-expanded={results.length > 0}
@@ -104,12 +100,11 @@
         <button
           type="button"
           id="search-opt-{i}"
-          class="result"
-          class:active={i === highlight}
+          class={['result', i === highlight && 'active']}
           role="option"
           aria-selected={i === highlight}
-          on:mouseenter={() => (highlight = i)}
-          on:click={() => play(v)}
+          onmouseenter={() => (highlight = i)}
+          onclick={() => play(v)}
         >
           <span class="r-meta">
             <span class="r-artist">{v.artist}</span>

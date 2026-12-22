@@ -5,19 +5,20 @@
   marks every 10 years, "Lock it in" CTA below.
 -->
 <script>
-  import { createEventDispatcher } from 'svelte';
-  export let min = 1900;
-  export let max = new Date().getFullYear();
-  export let value = Math.round((min + max) / 2);
-  export let disabled = false;
+  let {
+    min = 1900,
+    max = new Date().getFullYear(),
+    value = $bindable(Math.round((min + max) / 2)),
+    disabled = false,
+    onlock,
+  } = $props();
 
-  const dispatch = createEventDispatcher();
-  const lockIn = () => dispatch('lock', { year: value });
+  const lockIn = () => onlock(value);
 
   // Hide the year + disable lock-in until the player actually moves the slider.
   // The default mid-range value (e.g. 1995 on a 1900–2026 span) would otherwise
   // anchor the guess; the placeholder forces a deliberate pick.
-  let touched = false;
+  let touched = $state(false);
   const markTouched = () => {
     touched = true;
   };
@@ -25,12 +26,12 @@
   // Build a CSS gradient of vertical ticks every 10 years. The track is
   // (max - min) "units" wide, and each unit is 100/(max-min)%. A 10-year
   // major tick sits every 10 units => major step = 1000/(max-min)%.
-  $: span = Math.max(1, max - min);
-  $: majorStepPct = (1000 / span).toFixed(4); // every 10 years
+  let span = $derived(Math.max(1, max - min));
+  let majorStepPct = $derived((1000 / span).toFixed(4)); // every 10 years
 </script>
 
 <div class="year-input">
-  <output class="display" class:placeholder={!touched} aria-live="polite"
+  <output class={['display', !touched && 'placeholder']} aria-live="polite"
     >{touched ? value : '????'}</output
   >
 
@@ -42,8 +43,8 @@
       {max}
       step="1"
       bind:value
-      on:input={markTouched}
-      on:change={markTouched}
+      oninput={markTouched}
+      onchange={markTouched}
       {disabled}
       aria-label="Year"
     />
@@ -54,7 +55,7 @@
     </div>
   </div>
 
-  <button type="button" class="lock" on:click={lockIn} disabled={disabled || !touched}>
+  <button type="button" class="lock" onclick={lockIn} disabled={disabled || !touched}>
     {touched ? 'Lock it in' : 'Pick a year'}
   </button>
 </div>

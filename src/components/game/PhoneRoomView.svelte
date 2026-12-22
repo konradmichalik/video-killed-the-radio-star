@@ -1,6 +1,6 @@
 <!-- src/components/game/PhoneRoomView.svelte -->
 <script>
-  import { onDestroy } from 'svelte';
+  import { untrack } from 'svelte';
   import Scoreboard from './Scoreboard.svelte';
   import YearInput from './YearInput.svelte';
   import NetworkBadge from './NetworkBadge.svelte';
@@ -9,34 +9,34 @@
   import { changeName, sendCommand, sendGuess } from '../../lib/multiplayer/client.js';
   import { MAX_PLAYERS, MAX_NAME_LENGTH } from '../../lib/constants.js';
 
-  export let player; // {id, name}
-  export let roomCode;
-  export let session;
-  export let scoreboard = [];
-  export let mySubmission = null;
-  export let connectionStatus = 'open';
-  export let unreachableReason = null; // key of unreachableCopy
-  export let lastReveal = null; // { year, title, artist, winners, submissions, points }
-  export let yearMin = 1900;
-  export let yearMax = new Date().getFullYear();
-  export let isController = false;
-  export let autoCountdownEndsAt = null;
+  let {
+    player, // {id, name}
+    roomCode,
+    session,
+    scoreboard = [],
+    mySubmission = null,
+    connectionStatus = 'open',
+    unreachableReason = null, // key of unreachableCopy
+    lastReveal = null, // { year, title, artist, winners, submissions, points }
+    yearMin = 1900,
+    yearMax = new Date().getFullYear(),
+    isController = false,
+    autoCountdownEndsAt = null,
+  } = $props();
 
-  let nowMs = Date.now();
-  let cdInterval = null;
-  $: if (autoCountdownEndsAt && !cdInterval) {
-    cdInterval = setInterval(() => (nowMs = Date.now()), 250);
-  } else if (!autoCountdownEndsAt && cdInterval) {
-    clearInterval(cdInterval);
-    cdInterval = null;
-  }
-  $: cdRemaining = autoCountdownEndsAt
-    ? Math.max(0, Math.ceil((autoCountdownEndsAt - nowMs) / 1000))
-    : 0;
-  onDestroy(() => cdInterval && clearInterval(cdInterval));
+  let nowMs = $state(Date.now());
+  $effect(() => {
+    if (!autoCountdownEndsAt) return;
+    nowMs = Date.now();
+    const timer = setInterval(() => (nowMs = Date.now()), 250);
+    return () => clearInterval(timer);
+  });
+  let cdRemaining = $derived(
+    autoCountdownEndsAt ? Math.max(0, Math.ceil((autoCountdownEndsAt - nowMs) / 1000)) : 0,
+  );
 
-  let confirmEndOpen = false;
-  let confirmRevealOpen = false;
+  let confirmEndOpen = $state(false);
+  let confirmRevealOpen = $state(false);
   // Everyone-ready mirror for the phone (host sends scoreboard, not submissions),
   // so the controller's Reveal always confirms when guesses may be outstanding.
   const askReveal = () => (confirmRevealOpen = true);
@@ -49,63 +49,75 @@
     sendCommand('end');
   };
 
-  let editingName = !player?.name;
-  let nameDraft = player?.name || '';
+  // Only the initial value: later the user edits, and the prop follows.
+  let editingName = $state(untrack(() => !player?.name));
+  let nameDraft = $state(untrack(() => player?.name || ''));
 
   const saveName = () => {
     changeName(nameDraft.trim());
     editingName = false;
   };
 
-  $: phase = session?.phase || 'idle';
+  let phase = $derived(session?.phase || 'idle');
 
   // Reveal feedback derived from props (no mutation, no side effects).
-  $: myGuessYear = lastReveal?.submissions?.[player?.id]?.year ?? mySubmission?.year ?? null;
-  $: actualYear = lastReveal?.year ?? null;
-  $: delta = actualYear != null && myGuessYear != null ? Math.abs(actualYear - myGuessYear) : null;
-  $: didWin = !!(player?.id && lastReveal?.winners?.includes(player.id));
+  let myGuessYear = $derived(
+    lastReveal?.submissions?.[player?.id]?.year ?? mySubmission?.year ?? null,
+  );
+  let actualYear = $derived(lastReveal?.year ?? null);
+  let delta = $derived(
+    actualYear != null && myGuessYear != null ? Math.abs(actualYear - myGuessYear) : null,
+  );
+  let didWin = $derived(!!(player?.id && lastReveal?.winners?.includes(player.id)));
   // Bonus pill shown when this player won AND the host had EXACT BONUS on AND
   // the winning guess hit on the nose. `points` is included on the reveal
   // payload from the host (see reveal() in multiplayer/host.js); falls back to
   // `false` for older hosts that don't include the field.
-  $: exactBonus = didWin && delta === 0 && lastReveal?.points === 2;
+  let exactBonus = $derived(didWin && delta === 0 && lastReveal?.points === 2);
 
   // Mood bucket for the post-reveal animation: exact hit, close call, or
   // off the mark. Drives the .mood-* class on the reveal-card and the label
   // text below. No-guess players fall into FAR — same OFF THE MARK styling
   // rather than a featureless reveal.
-  $: feedbackMood = delta == null ? 'far' : delta === 0 ? 'exact' : delta <= 5 ? 'close' : 'far';
-  $: moodLabel =
+  let feedbackMood = $derived(
+    delta == null ? 'far' : delta === 0 ? 'exact' : delta <= 5 ? 'close' : 'far',
+  );
+  let moodLabel = $derived(
     feedbackMood === 'exact'
       ? '★ BULLSEYE'
       : feedbackMood === 'close'
         ? 'CLOSE CALL'
-        : 'OFF THE MARK';
+        : 'OFF THE MARK',
+  );
 
   // Collapsed-by-default scoreboard so the prompt + year input dominate the
   // phone viewport. The collapsed state shows just this player's rank/score;
   // tapping the row expands the full sorted board with a max-height + scroll.
-  let scoreboardExpanded = false;
-  $: sortedBoard = [...scoreboard].sort((a, b) => (b.score || 0) - (a.score || 0));
-  $: myRank = (() => {
-    const i = sortedBoard.findIndex((p) => p.id === player?.id);
-    return i === -1 ? null : i + 1;
-  })();
-  $: myScore = sortedBoard.find((p) => p.id === player?.id)?.score ?? 0;
-  $: totalPlayers = sortedBoard.length;
+  let scoreboardExpanded = $state(false);
+  let sortedBoard = $derived([...scoreboard].sort((a, b) => (b.score || 0) - (a.score || 0)));
+  let myRank = $derived(
+    (() => {
+      const i = sortedBoard.findIndex((p) => p.id === player?.id);
+      return i === -1 ? null : i + 1;
+    })(),
+  );
+  let myScore = $derived(sortedBoard.find((p) => p.id === player?.id)?.score ?? 0);
+  let totalPlayers = $derived(sortedBoard.length);
 
   // When the host ends the session we surface a brief "Game ended" view with
   // the final standings instead of dropping back to the "waiting for host"
   // prompt. We flip the local flag once we observe a session AND then watch
   // for it disappearing — the welcome scoreboard alone is not enough.
   let everHadSession = false;
-  let sessionEnded = false;
-  $: if (session) {
-    everHadSession = true;
-    sessionEnded = false;
-  } else if (everHadSession) {
-    sessionEnded = true;
-  }
+  let sessionEnded = $state(false);
+  $effect.pre(() => {
+    if (session) {
+      everHadSession = true;
+      sessionEnded = false;
+    } else if (everHadSession) {
+      sessionEnded = true;
+    }
+  });
   function dismissEnded() {
     sessionEnded = false;
     everHadSession = false;
@@ -140,7 +152,7 @@
       text: `This room already has ${MAX_PLAYERS} players. Try again when someone leaves.`,
     },
   };
-  $: unreachableInfo = unreachableCopy[unreachableReason] || unreachableCopy.timeout;
+  let unreachableInfo = $derived(unreachableCopy[unreachableReason] || unreachableCopy.timeout);
 
   // A full reload is the honest retry: it re-runs the broker probe and the
   // whole join handshake with a clean PeerJS instance.
@@ -148,9 +160,11 @@
 
   // Reported only once the data channel is gone and all retries failed, so the
   // game can't continue without a new join — also mid-game.
-  $: showUnreachableCard = connectionStatus === 'unreachable';
+  let showUnreachableCard = $derived(connectionStatus === 'unreachable');
   // 'idle' = not trying to connect: the host closed the room.
-  $: showBanner = connectionStatus === 'connecting' || connectionStatus === 'reconnecting';
+  let showBanner = $derived(
+    connectionStatus === 'connecting' || connectionStatus === 'reconnecting',
+  );
 </script>
 
 <section class="phone">
@@ -167,14 +181,14 @@
     {#if editingName}
       <div class="name-row">
         <input bind:value={nameDraft} placeholder="Your name" maxlength={MAX_NAME_LENGTH} />
-        <button class="save" on:click={saveName}>Save</button>
+        <button class="save" onclick={saveName}>Save</button>
       </div>
     {:else}
       <div class="name-row">
         <span class="you-label">You: <strong>{player.name}</strong></span>
         <button
           class="ghost"
-          on:click={() => {
+          onclick={() => {
             editingName = true;
           }}>Change</button
         >
@@ -191,7 +205,7 @@
           <JoinForm label="Enter the code again" />
         {/if}
         {#if unreachableReason !== 'removed'}
-          <button class="retry" type="button" on:click={retry}>Try again</button>
+          <button class="retry" type="button" onclick={retry}>Try again</button>
         {/if}
       </div>
     {:else if sessionEnded}
@@ -210,7 +224,7 @@
             ? 'The room is closed. You can close this tab now.'
             : 'Stay here if you want to play again.'}
         </p>
-        <button class="ghost" type="button" on:click={dismissEnded}>Dismiss</button>
+        <button class="ghost" type="button" onclick={dismissEnded}>Dismiss</button>
       </div>
     {:else if !session}
       <p class="msg">
@@ -231,14 +245,16 @@
         </p>
       {:else}
         <h3 class="prompt">What year is this track?</h3>
-        <YearInput min={yearMin} max={yearMax} on:lock={(e) => sendGuess(e.detail.year)} />
+        <YearInput min={yearMin} max={yearMax} onlock={sendGuess} />
       {/if}
     {:else}
       <div
-        class="reveal-card"
-        class:mood-exact={actualYear != null && feedbackMood === 'exact'}
-        class:mood-close={actualYear != null && feedbackMood === 'close'}
-        class:mood-far={actualYear != null && feedbackMood === 'far'}
+        class={[
+          'reveal-card',
+          actualYear != null && feedbackMood === 'exact' && 'mood-exact',
+          actualYear != null && feedbackMood === 'close' && 'mood-close',
+          actualYear != null && feedbackMood === 'far' && 'mood-far',
+        ]}
       >
         {#if actualYear != null}
           <p class="mood-label">{moodLabel}</p>
@@ -263,7 +279,7 @@
             <p class="reveal-guess miss">No guess submitted this round.</p>
           {/if}
           {#if didWin}
-            <p class="reveal-badge win" class:exact={exactBonus}>
+            <p class={['reveal-badge win', exactBonus && 'exact']}>
               {exactBonus ? '★ Exact! +2 points' : 'You got the point!'}
             </p>
           {:else}
@@ -278,27 +294,24 @@
     {#if isController && session && !showUnreachableCard}
       <div class="ctrl-strip" aria-label="Game controls">
         {#if phase === 'idle'}
-          <button type="button" class="cta" on:click={() => sendCommand('round')}
-            >Start round</button
+          <button type="button" class="cta" onclick={() => sendCommand('round')}>Start round</button
           >
         {:else if phase === 'guessing'}
-          <button type="button" class="cta" on:click={askReveal}>Reveal</button>
+          <button type="button" class="cta" onclick={askReveal}>Reveal</button>
         {:else}
-          <button type="button" class="cta" on:click={() => sendCommand('round')}>Next round</button
-          >
+          <button type="button" class="cta" onclick={() => sendCommand('round')}>Next round</button>
         {/if}
         {#if autoCountdownEndsAt}
           <div class="cd" role="status" aria-live="polite">
             <span>Next round in {cdRemaining}s</span>
-            <button type="button" class="ghost" on:click={() => sendCommand('cancelCountdown')}
+            <button type="button" class="ghost" onclick={() => sendCommand('cancelCountdown')}
               >Cancel</button
             >
           </div>
         {/if}
         <div class="ctrl-row">
-          <button type="button" class="ghost" on:click={() => sendCommand('skip')}>Skip song</button
-          >
-          <button type="button" class="ghost danger" on:click={() => (confirmEndOpen = true)}
+          <button type="button" class="ghost" onclick={() => sendCommand('skip')}>Skip song</button>
+          <button type="button" class="ghost danger" onclick={() => (confirmEndOpen = true)}
             >End game</button
           >
         </div>
@@ -312,7 +325,7 @@
         type="button"
         class="board-toggle"
         aria-expanded={scoreboardExpanded}
-        on:click={() => (scoreboardExpanded = !scoreboardExpanded)}
+        onclick={() => (scoreboardExpanded = !scoreboardExpanded)}
       >
         {#if myRank}
           <span class="rank">#{myRank}</span>
@@ -337,8 +350,8 @@
   <ConfirmDialog
     title="Reveal now?"
     confirmLabel="Reveal"
-    on:cancel={() => (confirmRevealOpen = false)}
-    on:confirm={doReveal}
+    oncancel={() => (confirmRevealOpen = false)}
+    onconfirm={doReveal}
   >
     Some players may not have locked in yet.
   </ConfirmDialog>
@@ -347,8 +360,8 @@
   <ConfirmDialog
     title="End the game?"
     confirmLabel="End game"
-    on:cancel={() => (confirmEndOpen = false)}
-    on:confirm={doEnd}
+    oncancel={() => (confirmEndOpen = false)}
+    onconfirm={doEnd}
   >
     This ends the game for everyone.
   </ConfirmDialog>

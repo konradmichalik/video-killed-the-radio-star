@@ -4,7 +4,7 @@
 <script>
   import { ROOM_ID_LENGTH } from '../../lib/multiplayer/room.js';
 
-  export let label = 'Join a game with a code';
+  let { label = 'Join a game with a code' } = $props();
 </script>
 
 <form class="join" method="get" action={import.meta.env.BASE_URL}>

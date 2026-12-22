@@ -6,21 +6,18 @@
   import { gameMode, guessStats } from '../../lib/stores.js';
   import { endGame } from '../../lib/multiplayer/host.js';
   import { hitRate } from '../../lib/game.js';
-  import { createEventDispatcher } from 'svelte';
 
-  export let open = false;
-
-  const dispatch = createEventDispatcher();
+  let { open = false, onclose } = $props();
 </script>
 
-<Sheet {open} label="Game mode" accent="var(--accent-2)" on:close={() => dispatch('close')}>
-  <svelte:fragment slot="title">
+<Sheet {open} label="Game mode" accent="var(--accent-2)" {onclose}>
+  {#snippet title()}
     <span class="sheet-wordmark" aria-hidden="true">
       <span class="sheet-wm-1">VIDEO KILLED</span>
       <span class="sheet-wm-2">THE RADIO STAR</span>
     </span>
     <span class="sheet-subheading">GAME MODE</span>
-  </svelte:fragment>
+  {/snippet}
 
   {#if $gameMode === null}
     <ModeSelector />
@@ -50,7 +47,7 @@
           <dd>{$guessStats.played ? `${hitRate($guessStats)}%` : '—'}</dd>
         </div>
       </dl>
-      <button class="btn-brutal-ghost" on:click={endGame}>End game</button>
+      <button class="btn-brutal-ghost" onclick={endGame}>End game</button>
     </section>
   {/if}
 </Sheet>

@@ -4,9 +4,9 @@
   import { installPromptEvent } from '../lib/stores.js';
 
   const KEY = 'vktrs-install-dismissed';
-  let dismissed = false;
-  let iosHint = false;
-  let standalone = false;
+  let dismissed = $state(false);
+  let iosHint = $state(false);
+  let standalone = $state(false);
 
   onMount(() => {
     try {
@@ -29,9 +29,9 @@
   // Android / Chrome path: Chrome only fires `beforeinstallprompt` when the
   // PWA install criteria are met (HTTPS, manifest, SW). If the store holds an
   // event we know the browser considers the app installable.
-  $: showAndroid = !!$installPromptEvent && !standalone && !dismissed;
+  let showAndroid = $derived(!!$installPromptEvent && !standalone && !dismissed);
   // iOS path: pure UA-based since Safari has no install-prompt event.
-  $: showIos = iosHint && !dismissed;
+  let showIos = $derived(iosHint && !dismissed);
 
   async function install() {
     const prompt = $installPromptEvent;
@@ -61,13 +61,13 @@
 {#if showAndroid}
   <div class="install">
     <span>Install <b>VKTRS</b> for fullscreen, standalone playback.</span>
-    <button class="primary" type="button" on:click={install}>Install</button>
-    <button type="button" aria-label="Dismiss" on:click={dismiss}>✕</button>
+    <button class="primary" type="button" onclick={install}>Install</button>
+    <button type="button" aria-label="Dismiss" onclick={dismiss}>✕</button>
   </div>
 {:else if showIos}
   <div class="install">
     <span>For real full screen: tap <b>Share</b> ⬆ then <b>Add to Home Screen</b>.</span>
-    <button type="button" aria-label="Dismiss" on:click={dismiss}>✕</button>
+    <button type="button" aria-label="Dismiss" onclick={dismiss}>✕</button>
   </div>
 {/if}
 

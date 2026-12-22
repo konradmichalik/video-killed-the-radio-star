@@ -1,41 +1,36 @@
 <!-- src/components/game/ConfirmDialog.svelte -->
-<!-- Blocking yes/no dialog; the slot is the body text. Mount it to open it. -->
+<!-- Blocking yes/no dialog; `children` is the body text. Mount it to open it. -->
 <script>
-  import { createEventDispatcher } from 'svelte';
   import { trapFocus } from '../../lib/a11y.js';
 
-  export let title;
-  export let confirmLabel;
-
-  const dispatch = createEventDispatcher();
-  const cancel = () => dispatch('cancel');
+  let { title, confirmLabel, oncancel, onconfirm, children } = $props();
 
   function onKey(e) {
     if (e.key !== 'Escape') return;
     e.stopImmediatePropagation();
-    cancel();
+    oncancel();
   }
 </script>
 
 <!-- Capture: Escape belongs to this dialog, not to the sheet underneath. -->
-<svelte:window on:keydown|capture={onKey} />
+<svelte:window onkeydowncapture={onKey} />
 
 <!-- Backdrop is its own <button> so the "click outside to dismiss" gesture is
      keyboard-reachable and screen-reader-announced. -->
-<button type="button" class="confirm-backdrop" aria-label="Cancel" on:click={cancel}></button>
+<button type="button" class="confirm-backdrop" aria-label="Cancel" onclick={oncancel}></button>
 <div
   class="confirm-card"
   role="dialog"
   aria-modal="true"
   aria-label={title}
   tabindex="-1"
-  use:trapFocus={true}
+  {@attach trapFocus}
 >
   <h3 class="confirm-title">{title}</h3>
-  <p class="confirm-body"><slot /></p>
+  <p class="confirm-body">{@render children?.()}</p>
   <div class="confirm-actions">
-    <button type="button" class="ghost" on:click={cancel}>Cancel</button>
-    <button type="button" class="cta" on:click={() => dispatch('confirm')}>{confirmLabel}</button>
+    <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
+    <button type="button" class="cta" onclick={onconfirm}>{confirmLabel}</button>
   </div>
 </div>
 

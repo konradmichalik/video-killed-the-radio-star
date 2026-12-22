@@ -8,19 +8,19 @@
   label="Controls reference"
   accent="var(--bug-yellow)"
   backLabel="Back to TV Guide"
-  on:close={() => controlsOpen.set(false)}
-  on:back={() => {
+  onclose={() => controlsOpen.set(false)}
+  onback={() => {
     controlsOpen.set(false);
     guideOpen.set(true);
   }}
 >
-  <svelte:fragment slot="title">
+  {#snippet title()}
     <span class="sheet-wordmark" aria-hidden="true">
       <span class="sheet-wm-1">VIDEO KILLED</span>
       <span class="sheet-wm-2">THE RADIO STAR</span>
     </span>
     <span class="sheet-subheading">CONTROLS</span>
-  </svelte:fragment>
+  {/snippet}
 
   <section class="block">
     <span class="label">TOUCH</span>

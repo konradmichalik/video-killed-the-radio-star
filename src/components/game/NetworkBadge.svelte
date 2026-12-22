@@ -1,6 +1,8 @@
 <!-- src/components/game/NetworkBadge.svelte -->
 <script>
-  export let status = 'idle'; // 'idle'|'connecting'|'open'|'reconnecting'|'unreachable'
+  let {
+    status = 'idle', // 'idle'|'connecting'|'open'|'reconnecting'|'unreachable'
+  } = $props();
   const labels = {
     idle: 'IDLE',
     connecting: 'CONNECTING',

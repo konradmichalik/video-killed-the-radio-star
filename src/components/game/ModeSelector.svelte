@@ -14,8 +14,8 @@
     brokerReachable.set(await checkBrokerReachable());
   });
 
-  $: connectedDisabled = $brokerReachable === false;
-  $: connectedLabel = connectedDisabled ? 'Broker offline' : 'Open room';
+  let connectedDisabled = $derived($brokerReachable === false);
+  let connectedLabel = $derived(connectedDisabled ? 'Broker offline' : 'Open room');
 </script>
 
 <div class="cards">
@@ -24,7 +24,7 @@
     <p class="desc">
       Rate yourself — works alone or with a friend on the couch. Tracks your streak.
     </p>
-    <button type="button" class="cta" on:click={() => startMode('solo')}>Start</button>
+    <button type="button" class="cta" onclick={() => startMode('solo')}>Start</button>
   </article>
   <article class="card alt">
     <h3 class="title">CONNECTED</h3>
@@ -35,7 +35,7 @@
       type="button"
       class="cta alt-cta"
       disabled={connectedDisabled}
-      on:click={() => startMode('connected')}>{connectedLabel}</button
+      onclick={() => startMode('connected')}>{connectedLabel}</button
     >
     {#if connectedDisabled}
       <p class="warning" role="status">

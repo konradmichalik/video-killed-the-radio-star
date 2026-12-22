@@ -194,14 +194,9 @@
   // Both can be on at once — the combined effect equals "unreviewed only".
   // Active only while dev mode is on so normal playback is never silently filtered.
   let lastAutoSkipId = null;
-  $: maybeAutoSkip(
-    $currentVideo,
-    $videoReviews,
-    $skipReviewedOk,
-    $skipReviewed,
-    $devMode,
-    $started,
-  );
+  $effect(() => {
+    maybeAutoSkip($currentVideo, $videoReviews, $skipReviewedOk, $skipReviewed, $devMode, $started);
+  });
   function maybeAutoSkip(video, reviews, skipOkOn, skipReviewedOn, devOn, started) {
     if (!started || !devOn || !video) return;
     if (!skipOkOn && !skipReviewedOn) return;
@@ -216,18 +211,22 @@
   }
 
   // ----- Game Mode (TV side) — logic in lib/multiplayer/host.js ----------
-  let gameSheetOpen = false;
-  $: rebindRound($currentVideo);
-  $: armAutoStart($autoStartRound, $gameMode, $room.session?.phase);
-  $: armAutoContinue($autoAdvanceReveal, $gameMode, $room.session?.phase);
+  let gameSheetOpen = $state(false);
+  $effect(() => rebindRound($currentVideo));
+  $effect(() => armAutoStart($autoStartRound, $gameMode, $room.session?.phase));
+  $effect(() => armAutoContinue($autoAdvanceReveal, $gameMode, $room.session?.phase));
   // Close the sheet so the celebration sits unobstructed on the TV.
-  $: if ($finalPlayers) gameSheetOpen = false;
+  $effect(() => {
+    if ($finalPlayers) gameSheetOpen = false;
+  });
 
   const PANELS = [controlsOpen, settingsOpen, guideOpen, queueOpen, searchOpen];
-  $: panelOpen = $controlsOpen || $settingsOpen || $guideOpen || $queueOpen || $searchOpen;
+  let panelOpen = $derived(
+    $controlsOpen || $settingsOpen || $guideOpen || $queueOpen || $searchOpen,
+  );
   // Blocks input like the panels, but never dims the picture: everyone in the
   // room is watching it while the host uses the sheet.
-  $: gameOverlayOpen = gameSheetOpen || !!$finalPlayers;
+  let gameOverlayOpen = $derived(gameSheetOpen || !!$finalPlayers);
 
   // Keyboard / remote control (desktop). Ignored while typing in form controls.
   function onKey(e) {
@@ -310,15 +309,15 @@
   }
 </script>
 
-<svelte:window on:keydown={onKey} on:online={retryWhenAwake} />
-<svelte:document on:visibilitychange={retryWhenAwake} />
+<svelte:window onkeydown={onKey} ononline={retryWhenAwake} />
+<svelte:document onvisibilitychange={retryWhenAwake} />
 
 {#if isPhoneMode}
   <PhoneShell />
 {:else}
   <main
+    class={[panelOpen && 'dimmed']}
     id="tv"
-    class:dimmed={panelOpen}
     inert={panelOpen || gameOverlayOpen || !!$loadError || undefined}
     aria-label="Music video channel"
   >
@@ -340,7 +339,7 @@
       <ProgressBar />
       <UpNext />
       {#if $gameMode === 'solo'}
-        <GuessGame on:open={() => (gameSheetOpen = true)} />
+        <GuessGame onopen={() => (gameSheetOpen = true)} />
       {/if}
       <TitleMask />
       <CenterFeedback />
@@ -359,7 +358,7 @@
     {/if}
   </div>
 
-  <Guide on:openGame={() => (gameSheetOpen = true)} />
+  <Guide onopengame={() => (gameSheetOpen = true)} />
   <Queue />
   <Search />
   <Settings />
@@ -367,22 +366,22 @@
 
   {#if $gameMode === 'connected' && !gameSheetOpen && !$finalPlayers}
     {#await import('./components/game/FloatingControls.svelte') then m}
-      <svelte:component this={m.default} on:open={() => (gameSheetOpen = true)} />
+      <m.default onopen={() => (gameSheetOpen = true)} />
     {/await}
   {/if}
 
   {#if $finalPlayers}
     {#await import('./components/game/EndGameCelebration.svelte') then m}
-      <svelte:component this={m.default} players={$finalPlayers} />
+      <m.default players={$finalPlayers} />
     {/await}
   {/if}
 
   {#if gameSheetOpen || $gameMode !== null}
-    <LazyGameSheet open={gameSheetOpen} on:close={() => (gameSheetOpen = false)} />
+    <LazyGameSheet open={gameSheetOpen} onclose={() => (gameSheetOpen = false)} />
   {/if}
 
   {#if !$started && !$loadError}
-    <StartScreen on:power={powerOn} />
+    <StartScreen onpower={powerOn} />
     <InstallHint />
   {/if}
 

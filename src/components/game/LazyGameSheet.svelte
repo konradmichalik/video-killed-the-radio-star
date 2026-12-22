@@ -4,7 +4,7 @@
   out of the main entry.
 -->
 <script>
-  export let open = false;
+  let { open = false, onclose } = $props();
 
   // Start the import as soon as this wrapper is mounted. The parent only
   // mounts us when the user has actually opened the game or a session is
@@ -13,5 +13,5 @@
 </script>
 
 {#await loader then m}
-  <svelte:component this={m.default} {open} on:close />
+  <m.default {open} {onclose} />
 {/await}

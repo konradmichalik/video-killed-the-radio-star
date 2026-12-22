@@ -9,7 +9,7 @@
     type="button"
     class="bug"
     aria-label="Open TV Guide"
-    on:click={() => guideOpen.set(true)}
+    onclick={() => guideOpen.set(true)}
     transition:fade={{ duration: 250 }}
   >
     <VktrsIcon size={48} />

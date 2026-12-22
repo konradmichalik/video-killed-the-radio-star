@@ -24,3 +24,14 @@ test('tap on the guide backdrop closes it', async ({ page }) => {
   await page.mouse.click(20, 20);
   await expect(guide(page)).toHaveCount(0);
 });
+
+test('closing a sheet returns the focus to where it was', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /turn on tv/i }).tap();
+  const logo = page.getByRole('button', { name: 'Open TV Guide' });
+  await logo.focus();
+  await swipeUp(page);
+  await expect(guide(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(logo).toBeFocused();
+});
