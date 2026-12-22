@@ -19,6 +19,8 @@ export default defineConfig({
     hasTouch: true,
     trace: 'retain-on-failure',
     serviceWorkers: 'block',
+    // The start screen's power-on animation moves the button away under a tap.
+    contextOptions: { reducedMotion: 'reduce' },
     // mDNS-masked host candidates resolve slowly or not at all in containers.
     launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] },
   },
