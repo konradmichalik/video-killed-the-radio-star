@@ -149,7 +149,7 @@
   // Reported only once the data channel is gone and all retries failed, so the
   // game can't continue without a new join — also mid-game.
   $: showUnreachableCard = connectionStatus === 'unreachable';
-  // 'idle' = not trying to connect: the host ended the game and closed the room.
+  // 'idle' = not trying to connect: the host closed the room.
   $: showBanner = connectionStatus === 'connecting' || connectionStatus === 'reconnecting';
 </script>
 
@@ -205,9 +205,11 @@
         <div class="board-final">
           <Scoreboard players={scoreboard} highlightId={player?.id} />
         </div>
-        <!-- Browsers don't let us close the tab programmatically (the tab
-             wasn't opened by script), so the best we can do is ask. -->
-        <p class="ended-cta">You can close this tab now.</p>
+        <p class="ended-cta">
+          {connectionStatus === 'idle'
+            ? 'The room is closed. You can close this tab now.'
+            : 'Stay here if you want to play again.'}
+        </p>
         <button class="ghost" type="button" on:click={dismissEnded}>Dismiss</button>
       </div>
     {:else if !session}

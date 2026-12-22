@@ -1,17 +1,14 @@
 <!-- src/components/game/EndGameCelebration.svelte -->
 <!--
-  Full-screen "winner!" curtain shown on the TV when the host taps End game
-  in Connected mode. The actual session teardown is deferred until the user
-  dismisses this overlay (see endGame / leaveGame in multiplayer/host.js)
-  so the scoreboard snapshot still reflects the final standings.
+  Full-screen "winner!" curtain shown on the TV when a Connected game ends. The
+  room stays open behind it until the host picks one of the two buttons.
 -->
 <script>
-  import { createEventDispatcher } from 'svelte';
   import Scoreboard from './Scoreboard.svelte';
+  import { leaveGame, playAgain } from '../../lib/multiplayer/host.js';
 
   export let players = []; // [{id, name, score, connected}]
 
-  const dispatch = createEventDispatcher();
   $: sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
   $: winner = sorted[0];
   $: winnerName = winner?.name || 'Nobody';
@@ -85,7 +82,10 @@
       <Scoreboard {players} highlightId={winner?.id} />
     </div>
 
-    <button class="btn-brutal cta" type="button" on:click={() => dispatch('dismiss')}>Done</button>
+    <div class="actions">
+      <button class="btn-brutal cta" type="button" on:click={playAgain}>Play again</button>
+      <button class="btn-brutal-ghost" type="button" on:click={leaveGame}>Close room</button>
+    </div>
   </div>
 </div>
 
@@ -282,7 +282,14 @@
   .cta {
     --btn-bg: var(--accent-2);
     width: auto;
-    align-self: center;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
   }
 
   @media (prefers-reduced-motion: reduce) {

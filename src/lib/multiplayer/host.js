@@ -35,6 +35,7 @@ import {
   submitGuess as reduceSubmit,
   setController as reduceController,
   EMPTY_ROOM,
+  endSession,
   addPlayer,
   markPlayerDisconnected,
 } from './state.js';
@@ -168,6 +169,8 @@ function broadcastRound(phase) {
 }
 
 function closeConnectedRoom() {
+  // Without this the phones would try to reconnect.
+  host?.broadcast(encode('kick', { reason: 'closed' }));
   host?.close();
   host = null;
   kickedIds.clear();
@@ -312,17 +315,27 @@ export function armAutoContinue(enabled, mode, phase) {
   }, AUTO_ADVANCE_REVEAL_MS);
 }
 
-// End-game flow is split in two so Connected mode can show a celebration
-// overlay BEFORE the session is torn down. Solo skips the overlay because
-// there's no scoreboard worth celebrating.
-// `finalPlayers` (stores.js) being set is what keeps the overlay open.
+// Ending a Connected game keeps the room open: the TV shows the final standings
+// (`finalPlayers` in stores.js) and the host picks playAgain() or leaveGame().
+// Solo has no scoreboard worth celebrating and leaves right away.
 export function endGame() {
-  if (get(gameMode) === 'connected') {
-    finalPlayers.set(get(room).players.map(({ id, name, score }) => ({ id, name, score })));
-    host?.broadcast(encode('end'));
-  } else {
+  if (get(gameMode) !== 'connected') {
     leaveGame();
+    return;
   }
+  if (!get(room).session) return; // already over
+  finalPlayers.set(get(room).players.map(({ id, name, score }) => ({ id, name, score })));
+  room.update((s) => endSession(s));
+  host?.broadcast(encode('end'));
+}
+
+/** Another game in the same room: everyone stays connected, scores restart. */
+export function playAgain() {
+  finalPlayers.set(null);
+  room.update((s) => startSession(s));
+  broadcastScore();
+  broadcastRound('idle');
+  next();
 }
 
 /** Leave the mode: closes the room. */

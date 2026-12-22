@@ -97,10 +97,14 @@ function onTvMessage(raw) {
   } else if (msg.type === 'score') {
     phoneRoom.update((s) => ({ ...s, scoreboard: msg.payload.scoreboard || [] }));
   } else if (msg.type === 'end') {
-    // The host closes the room after this, so don't try to get back in.
-    phoneClient?.close();
-    phoneClient = null;
-    phoneRoom.update((s) => ({ ...s, session: null, connectionStatus: 'idle' }));
+    // Stay connected: the host may start another game in this room.
+    phoneRoom.update((s) => ({
+      ...s,
+      session: null,
+      mySubmission: null,
+      lastReveal: null,
+      autoCountdownEndsAt: null,
+    }));
   } else if (msg.type === 'control') {
     phoneRoom.update((s) => ({ ...s, isController: !!msg.payload.granted }));
   } else if (msg.type === 'autocountdown') {
@@ -111,11 +115,12 @@ function onTvMessage(raw) {
   } else if (msg.type === 'kick') {
     phoneClient?.close();
     phoneClient = null;
-    phoneRoom.update((s) => ({
-      ...s,
-      connectionStatus: 'unreachable',
-      unreachableReason: msg.payload.reason,
-    }));
+    const { reason } = msg.payload;
+    phoneRoom.update((s) =>
+      reason === 'closed'
+        ? { ...s, session: null, connectionStatus: 'idle' }
+        : { ...s, connectionStatus: 'unreachable', unreachableReason: reason },
+    );
   }
 }
 

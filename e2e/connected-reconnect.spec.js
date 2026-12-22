@@ -75,7 +75,7 @@ test('final scoreboard stays up after the host closes the room', async ({
   const kim = await joinPhone('Kim');
   await tv.getByRole('tab', { name: /^game$/i }).tap();
   await tv.getByRole('button', { name: /end game/i }).tap();
-  await tv.locator('.btn-brutal.cta').tap();
+  await tv.getByRole('button', { name: 'Close room' }).tap();
   await kim.waitForTimeout(3000); // longer than the first reconnect delay
   await expect(kim.getByText('Final scoreboard')).toBeVisible();
   await expect(kim.locator('.banner')).toHaveCount(0);

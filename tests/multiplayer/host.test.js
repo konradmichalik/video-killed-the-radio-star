@@ -101,7 +101,36 @@ describe('welcome', () => {
   });
 });
 
+describe('playing again', () => {
+  it('keeps room and players, restarts scores and moves to another track', () => {
+    const kim = phone('kim');
+    host.setController('kim');
+    host.startRound();
+    kim.send('guess', { year: 1980 });
+    host.reveal();
+    host.endGame();
+    host.endGame(); // e.g. the controller tapped as well
+    expect(fake.sent.filter((m) => m.type === 'end')).toHaveLength(1);
+    expect(get(finalPlayers)).toEqual([{ id: 'kim', name: 'kim', score: 1 }]);
+    expect(phase()).toBeUndefined();
+
+    next.mockClear();
+    host.playAgain();
+    expect(get(finalPlayers)).toBeNull();
+    expect(get(room).session).toMatchObject({ round: 1, phase: 'idle' });
+    expect(get(room).players).toMatchObject([{ id: 'kim', score: 0, isController: true }]);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(fake.sent.at(-1)).toMatchObject({ to: 'all', type: 'round', payload: { round: 1 } });
+  });
+});
+
 describe('leaving a game', () => {
+  it('tells the phones that the room is closed', () => {
+    phone('kim');
+    host.leaveGame();
+    expect(fake.sent.at(-1)).toMatchObject({ type: 'kick', payload: { reason: 'closed' } });
+  });
+
   it('starts the next room without the previous players', async () => {
     phone('kim');
     host.setController('kim');

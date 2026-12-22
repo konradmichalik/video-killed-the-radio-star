@@ -44,7 +44,7 @@
   import { loadFilters } from './lib/channel.js';
   import { normalizeRoomId } from './lib/multiplayer/room.js';
   import { startPhone, stopPhone, retryWhenAwake } from './lib/multiplayer/client.js';
-  import { rebindRound, armAutoStart, armAutoContinue, leaveGame } from './lib/multiplayer/host.js';
+  import { rebindRound, armAutoStart, armAutoContinue } from './lib/multiplayer/host.js';
 
   import StartScreen from './components/StartScreen.svelte';
   import CrtOverlay from './components/CrtOverlay.svelte';
@@ -373,7 +373,7 @@
 
   {#if $finalPlayers}
     {#await import('./components/game/EndGameCelebration.svelte') then m}
-      <svelte:component this={m.default} players={$finalPlayers} on:dismiss={leaveGame} />
+      <svelte:component this={m.default} players={$finalPlayers} />
     {/await}
   {/if}
 

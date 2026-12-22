@@ -41,7 +41,8 @@ host can't rejoin that room.
   (clamped to the catalogue's year range), submit + locked-in feedback, and
   the post-reveal card (actual year · track · own guess · winner badge).
 - **End of game** → a neo-brutalist winner overlay with confetti glitch and
-  the final scoreboard.
+  the final scoreboard. **Play again** starts over in the same room with everyone
+  still connected; **Close room** sends the phones home.
 
 A round belongs to the track it was started on. While players are guessing the
 track repeats instead of ending; skipping it restarts the round on the new track
@@ -166,7 +167,7 @@ for any message whose `v` field does not equal `PROTOCOL_VERSION` (currently
 | host → phone | `round`         | `{ round, phase }`                                          | Round state change                                                                                                                                                                                    |
 | host → phone | `reveal`        | `{ year, artist, title, winners, submissions, points }`     | Reveal result                                                                                                                                                                                         |
 | host → phone | `score`         | `{ scoreboard }`                                            | Any score or player change, also after a reveal                                                                                                                                                       |
-| host → phone | `end`           | `{}`                                                        | Game over; the phone keeps the last scoreboard and disconnects                                                                                                                                        |
-| host → phone | `kick`          | `{ reason: 'removed' \| 'room-full' }`                      | Player removed or turned away; the host closes the link right after                                                                                                                                   |
+| host → phone | `end`           | `{}`                                                        | Game over; the phone keeps the last scoreboard and stays connected                                                                                                                                    |
+| host → phone | `kick`          | `{ reason: 'removed' \| 'room-full' \| 'closed' }`          | Player removed or turned away; the host closes the link right after                                                                                                                                   |
 | host → phone | `control`       | `{ granted: boolean }`                                      | Grants or revokes the controller role for this phone                                                                                                                                                  |
 | host → phone | `autocountdown` | `{ active: boolean, endsAt?: number }`                      | Broadcast when AUTO-CONTINUE starts (`active: true, endsAt: <epoch ms>`) or is cancelled (`active: false`); phone mirrors the countdown bar when `isController`                                       |
