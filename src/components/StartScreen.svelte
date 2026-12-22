@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import VktrsIcon from './VktrsIcon.svelte';
+  import JoinForm from './game/JoinForm.svelte';
   const dispatch = createEventDispatcher();
 </script>
 
@@ -26,6 +27,7 @@
       <span>TURN ON TV</span>
     </button>
     <p class="hint">Tap to start the channel</p>
+    <div class="join-game"><JoinForm /></div>
     <p class="legal">Videos streamed via YouTube · &copy; their respective owners</p>
   </div>
 </div>
@@ -286,6 +288,21 @@
     color: rgba(255, 255, 255, 0.45);
     margin-top: 26px;
     animation: blink 1.4s steps(2) infinite;
+  }
+  .join-game {
+    margin-top: 22px;
+  }
+  /* Phone in landscape: no room for both, and the power button matters more. */
+  @media (max-height: 600px) {
+    .join-game {
+      display: none;
+    }
+  }
+  @media (max-height: 480px) {
+    .brand-block,
+    .hint {
+      display: none;
+    }
   }
   .legal {
     font-family: 'VT323', monospace;

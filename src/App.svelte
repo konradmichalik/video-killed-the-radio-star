@@ -42,7 +42,7 @@
   import { enableWakeLock } from './lib/wakelock.js';
   import { requestAppFullscreen } from './lib/fullscreen.js';
   import { loadFilters } from './lib/channel.js';
-  import { isValidRoomId } from './lib/multiplayer/room.js';
+  import { normalizeRoomId } from './lib/multiplayer/room.js';
   import { startPhone, stopPhone, retryWhenAwake } from './lib/multiplayer/client.js';
   import { rebindRound, armAutoStart, armAutoContinue, leaveGame } from './lib/multiplayer/host.js';
 
@@ -74,12 +74,13 @@
   import RevealOverlay from './components/game/RevealOverlay.svelte';
 
   const params = new URLSearchParams(globalThis.location?.search || '');
-  const joinParam = params.get('join');
-  const isPhoneMode = !!joinParam && isValidRoomId(joinParam);
+  // Any ?join= is a phone, also with a mistyped code: it gets told so instead of
+  // landing on the TV start screen.
+  const isPhoneMode = params.has('join');
 
   if (isPhoneMode) {
     // Not in onMount: the phone UI reads the stored player name on first render.
-    startPhone(joinParam);
+    startPhone(normalizeRoomId(params.get('join')));
     onDestroy(stopPhone);
   }
 

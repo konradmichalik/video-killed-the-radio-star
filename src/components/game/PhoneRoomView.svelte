@@ -4,6 +4,7 @@
   import Scoreboard from './Scoreboard.svelte';
   import YearInput from './YearInput.svelte';
   import NetworkBadge from './NetworkBadge.svelte';
+  import JoinForm from './JoinForm.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { changeName, sendCommand, sendGuess } from '../../lib/multiplayer/client.js';
   import { MAX_PLAYERS, MAX_NAME_LENGTH } from '../../lib/constants.js';
@@ -186,6 +187,9 @@
       <div class="unreachable-card" role="alert">
         <p class="unreachable-title">{unreachableInfo.title}</p>
         <p class="unreachable-text">{unreachableInfo.text}</p>
+        {#if unreachableReason === 'room-not-found'}
+          <JoinForm label="Enter the code again" />
+        {/if}
         {#if unreachableReason !== 'removed'}
           <button class="retry" type="button" on:click={retry}>Try again</button>
         {/if}
