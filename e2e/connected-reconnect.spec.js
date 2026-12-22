@@ -1,4 +1,12 @@
-import { test, expect, tvPlayer } from './support/fixtures.js';
+import {
+  test,
+  expect,
+  tvPlayer,
+  startRound,
+  guess,
+  setBroker,
+  dropLinks,
+} from './support/fixtures.js';
 
 test('phone reopens the join link and keeps its identity', async ({
   room: { tv, code },
@@ -17,4 +25,58 @@ test('phone reopens the join link and keeps its identity', async ({
   // The slot is reclaimed, not duplicated.
   await expect(tv.locator('.players li')).toHaveCount(1);
   await expect(tvPlayer(tv, 'Kim')).not.toHaveClass(/offline/);
+});
+
+test('losing only the broker does not interrupt the game', async ({ room: { tv }, joinPhone }) => {
+  const kim = await joinPhone('Kim');
+  await setBroker(kim, false);
+  await startRound(tv);
+  await guess(kim, 1990);
+  await expect(tv.locator('.subs-count')).toHaveText('1/1');
+  await expect(kim.locator('.badge')).toHaveText(/connected/i);
+});
+
+test('a guess made while offline arrives after the phone reconnects', async ({
+  room: { tv },
+  joinPhone,
+}) => {
+  const kim = await joinPhone('Kim');
+  await startRound(tv);
+  await expect(kim.getByRole('slider', { name: 'Year' })).toBeVisible();
+
+  await setBroker(kim, false);
+  await dropLinks(tv);
+  await expect(kim.locator('.banner')).toHaveText(/reconnecting/i);
+  await guess(kim, 1990);
+  await expect(kim.locator('.msg.locked')).toHaveText(/will be sent/i);
+
+  await setBroker(kim, true);
+  await expect(tv.locator('.subs-count')).toHaveText('1/1', { timeout: 20_000 });
+  await expect(kim.locator('.msg.locked')).toHaveText(/locked in: 1990/i);
+  await expect(kim.locator('.banner')).toHaveCount(0);
+});
+
+test('phone reports a vanished room instead of reconnecting forever', async ({
+  room: { tv },
+  joinPhone,
+}) => {
+  const kim = await joinPhone('Kim');
+  await startRound(tv);
+  await tv.reload();
+  // Three retries with backoff; the broker takes ~5 s to report an unknown id.
+  await expect(kim.getByRole('alert')).toContainText('Room not found', { timeout: 45_000 });
+  await expect(kim.getByRole('button', { name: /try again/i })).toBeVisible();
+});
+
+test('final scoreboard stays up after the host closes the room', async ({
+  room: { tv },
+  joinPhone,
+}) => {
+  const kim = await joinPhone('Kim');
+  await tv.getByRole('tab', { name: /^game$/i }).tap();
+  await tv.getByRole('button', { name: /end game/i }).tap();
+  await tv.locator('.btn-brutal.cta').tap();
+  await kim.waitForTimeout(3000); // longer than the first reconnect delay
+  await expect(kim.getByText('Final scoreboard')).toBeVisible();
+  await expect(kim.locator('.banner')).toHaveCount(0);
 });

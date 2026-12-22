@@ -136,17 +136,17 @@
   // whole join handshake with a clean PeerJS instance.
   const retry = () => globalThis.location.reload();
 
-  // Only take over the screen when the join itself failed (no session yet).
-  // Mid-game, 'unreachable' can simply mean the broker websocket dropped
-  // while the P2P data channel still works — keep the game UI playable and
-  // let the banner carry the status instead.
-  $: showUnreachableCard = connectionStatus === 'unreachable' && !session;
+  // Reported only once the data channel is gone and all retries failed, so the
+  // game can't continue without a new join — also mid-game.
+  $: showUnreachableCard = connectionStatus === 'unreachable';
+  // 'idle' = not trying to connect: the host ended the game and closed the room.
+  $: showBanner = connectionStatus === 'connecting' || connectionStatus === 'reconnecting';
 </script>
 
 <svelte:window on:keydown={confirmRevealOpen || confirmEndOpen ? onConfirmKeydown : null} />
 
 <section class="phone">
-  {#if connectionStatus !== 'open' && !showUnreachableCard}
+  {#if showBanner}
     <div class="banner">Connection: {connectionStatus}</div>
   {/if}
 
@@ -198,13 +198,21 @@
         <button class="ghost" type="button" on:click={dismissEnded}>Dismiss</button>
       </div>
     {:else if !session}
-      <p class="msg">Waiting for host to start a game…</p>
+      <p class="msg">
+        {connectionStatus === 'idle'
+          ? 'This room is closed. Scan the code of a new room to play again.'
+          : 'Waiting for host to start a game…'}
+      </p>
     {:else if phase === 'idle'}
       <p class="msg">Get ready — round {session.round} is about to start.</p>
     {:else if phase === 'guessing'}
       {#if mySubmission}
         <p class="msg locked">
-          Locked in: <strong>{mySubmission.year}</strong>. Waiting for reveal…
+          {#if mySubmission.sent}
+            Locked in: <strong>{mySubmission.year}</strong>. Waiting for reveal…
+          {:else}
+            <strong>{mySubmission.year}</strong> will be sent as soon as you are reconnected.
+          {/if}
         </p>
       {:else}
         <h3 class="prompt">What year is this track?</h3>
@@ -252,7 +260,7 @@
       </div>
     {/if}
 
-    {#if isController && session}
+    {#if isController && session && !showUnreachableCard}
       <div class="ctrl-strip" aria-label="Game controls">
         {#if phase === 'idle'}
           <button type="button" class="cta" on:click={() => cmd('round')}>Start round</button>
