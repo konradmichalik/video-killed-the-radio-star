@@ -18,6 +18,7 @@
     class:on={checked}
     role="switch"
     aria-checked={checked}
+    aria-label={label}
     on:click={() => dispatch('toggle')}
   >
     <span class="knob"></span>

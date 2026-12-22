@@ -50,7 +50,7 @@ test('skipping during a round restarts it on the new track', async ({
 
 test('auto-start waits for the first player', async ({ room: { tv }, joinPhone }) => {
   await tv.getByRole('tab', { name: /^game$/i }).tap();
-  await tv.locator('.toggle-row', { hasText: 'AUTO-START' }).getByRole('switch').tap();
+  await tv.getByRole('switch', { name: 'AUTO-START' }).tap();
   await tv.waitForTimeout(1500);
   await expect(tv.locator('.phase-value')).toHaveText('idle');
   const kim = await joinPhone('Kim');

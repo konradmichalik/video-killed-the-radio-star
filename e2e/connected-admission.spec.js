@@ -44,3 +44,13 @@ test('joining mid-round does not reveal the track', async ({
   expect(received).toContain('"welcome"');
   expect(received).not.toMatch(/video_id|artist|title/);
 });
+
+test('a second tab with the same identity gets a clear message', async ({ room, joinPhone }) => {
+  const kim = await joinPhone('Kim');
+  const second = await kim.context().newPage();
+  await second.goto(`/?join=${room.code}`);
+  await expect(second.getByRole('alert')).toContainText('Already open on this phone', {
+    timeout: 15_000,
+  });
+  await expect(kim.locator('.badge')).toHaveText(/connected/i);
+});

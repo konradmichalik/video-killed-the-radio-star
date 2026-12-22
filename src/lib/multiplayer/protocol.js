@@ -3,7 +3,6 @@ export const PROTOCOL_VERSION = 2;
 const VALID_TYPES = new Set([
   'join',
   'guess',
-  'ping',
   'welcome',
   'round',
   'reveal',

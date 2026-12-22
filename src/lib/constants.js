@@ -50,7 +50,6 @@ export const ICE_SERVERS = [
 ];
 export const MAX_PLAYERS = 16; // hard cap on connected players per room
 export const MAX_NAME_LENGTH = 20; // player names, enforced on the host
-export const PLAYER_DISCONNECT_TIMEOUT_MS = 60000; // drop a player after this long without heartbeat
 export const AUTO_ADVANCE_REVEAL_MS = 6000; // with AUTO NEXT ROUND on, how long the reveal stays before rolling the next round
 export const AUTO_ADVANCE_POLL_MS = 300; // cadence while waiting for the fresh track to settle before auto-starting the round
 export const AUTO_ADVANCE_TRACK_TIMEOUT_MS = 20000; // safety net: start the next round anyway if a fresh non-ad track never settles (e.g. long/stuck pre-roll)

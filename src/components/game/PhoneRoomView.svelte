@@ -130,6 +130,10 @@
       title: 'Connection service unavailable',
       text: 'The signaling server could not be reached. Check your internet connection and try again.',
     },
+    'already-open': {
+      title: 'Already open on this phone',
+      text: 'Close other tabs with this game. If there are none, wait a minute and try again.',
+    },
     removed: {
       title: 'You were removed',
       text: 'The host removed you from this room.',

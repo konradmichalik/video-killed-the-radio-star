@@ -16,8 +16,8 @@ describe('encode / parseMessage roundtrip', () => {
   });
 
   it('accepts an already-parsed object', () => {
-    const obj = { v: PROTOCOL_VERSION, type: 'ping', payload: {} };
-    expect(parseMessage(obj)).toEqual({ type: 'ping', payload: {} });
+    const obj = { v: PROTOCOL_VERSION, type: 'welcome', payload: {} };
+    expect(parseMessage(obj)).toEqual({ type: 'welcome', payload: {} });
   });
 
   it('rejects unknown type', () => {
