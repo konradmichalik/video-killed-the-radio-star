@@ -1,10 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Hermetic E2E: a local PeerJS broker plus a Vite dev server pointed at it, on
-// their own ports so a regular `npm run dev` is never reused by accident.
+// Hermetic E2E: a local PeerJS broker plus a production build pointed at it, on
+// their own ports. A build rather than the dev server, because that may reload
+// pages on its own in the middle of a test.
 // Requires a one-time browser install:  npx playwright install chromium
 const APP_PORT = 5174;
 const PEER_PORT = 9100;
+const OUT_DIR = 'node_modules/.cache/e2e-dist';
 const CONNECTED = /connected-.*\.spec\.js/;
 
 export default defineConfig({
@@ -16,6 +18,7 @@ export default defineConfig({
     baseURL: `http://localhost:${APP_PORT}`,
     hasTouch: true,
     trace: 'retain-on-failure',
+    serviceWorkers: 'block',
     // mDNS-masked host candidates resolve slowly or not at all in containers.
     launchOptions: { args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] },
   },
@@ -26,7 +29,7 @@ export default defineConfig({
       env: { PEER_PORT: String(PEER_PORT) },
     },
     {
-      command: `npx vite --port ${APP_PORT} --strictPort`,
+      command: `npx vite build --outDir ${OUT_DIR} && npx vite preview --outDir ${OUT_DIR} --port ${APP_PORT} --strictPort`,
       url: `http://localhost:${APP_PORT}`,
       env: {
         VITE_PEER_HOST: '127.0.0.1',
