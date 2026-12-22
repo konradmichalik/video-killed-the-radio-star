@@ -83,11 +83,10 @@
     onDestroy(stopPhone);
   }
 
-  onMount(async () => {
-    if (isPhoneMode) {
-      enableWakeLock();
-      return;
-    }
+  // Resolves to whether there is something to play. powerOn() waits for it: the
+  // TV can be switched on before a slow connection has delivered the catalogue.
+  let catalogueReady;
+  async function loadCatalogue() {
     try {
       const all = await loadVideos();
       if (!Array.isArray(all) || all.length === 0) throw new Error('empty');
@@ -109,9 +108,19 @@
       }
       playlist.set(shuffle(queue));
       index.set(0);
+      return true;
     } catch {
       loadError.set('Could not load the channel data (videos.json).');
+      return false;
     }
+  }
+
+  onMount(() => {
+    if (isPhoneMode) {
+      enableWakeLock();
+      return;
+    }
+    catalogueReady = loadCatalogue();
 
     // Dev review console helpers — call from the browser DevTools.
     window.vktrsReviews = () => ({ ...get(videoReviews) });
@@ -170,8 +179,8 @@
     armInitWatchdog(); // show the test card if the player never starts
     tick().then(async () => {
       try {
-        await loadYouTubeAPI();
-        createPlayer('player');
+        const [hasVideos] = await Promise.all([catalogueReady, loadYouTubeAPI()]);
+        if (hasVideos) createPlayer('player');
       } catch {
         loadError.set('Could not load the YouTube player (network or content blocker?).');
       }
