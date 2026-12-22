@@ -14,8 +14,7 @@
 
 ## Unit tests
 
-Pure logic is isolated and covered without a DOM (fast `node` environment) —
-currently **50 tests**:
+Pure logic is isolated and covered without a DOM (fast `node` environment):
 
 - `gestures.test.js` — swipe/tap resolution, edge zones, thresholds.
 - `data.test.js` + `search.test.js` — filter/shuffle/genre, country filter,

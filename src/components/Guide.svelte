@@ -355,6 +355,7 @@
             type="range"
             min={boundsLo}
             max={boundsHi}
+            aria-label="From year"
             bind:value={yearLo}
             on:input={clampMin}
           />
@@ -362,6 +363,7 @@
             type="range"
             min={boundsLo}
             max={boundsHi}
+            aria-label="To year"
             bind:value={yearHi}
             on:input={clampMax}
           />

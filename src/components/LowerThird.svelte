@@ -35,6 +35,7 @@
     }
     const trackChanged = video.video_id !== lastId;
     const hintsTurnedOn = hints && !lastHints;
+    const hintsTurnedOff = !hints && lastHints;
     const revealed = reveal !== lastReveal;
     const reannounced = reann !== lastReann;
     lastId = video.video_id;
@@ -53,8 +54,8 @@
       showFor(video, LOWER_THIRD_TRACK_CHANGE_DELAY_MS);
     } else if (hints && hintsTurnedOn) {
       showFor(video); // user just flipped hints on — surface info immediately
-    } else if (!hints && trackChanged) {
-      hideNow(); // new track in guessing mode: keep it hidden
+    } else if (hintsTurnedOff || (!hints && trackChanged)) {
+      hideNow(); // a game starts or a new track plays during one: don't spoil it
     }
   }
 

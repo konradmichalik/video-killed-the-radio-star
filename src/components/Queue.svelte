@@ -15,9 +15,21 @@
   let items = [];
   let lastOpen = false;
 
+  // The queue is usually the whole catalogue; rendering 1000+ rows is slow on
+  // tablets. Start with what plays next and offer the rest on demand.
+  const UPCOMING = 100;
+  let from = 0;
+  let showAll = false;
+  $: visible = showAll ? items : items.slice(from, from + 1 + UPCOMING);
+  $: offset = showAll ? 0 : from;
+
   // snapshot the live queue each time the panel opens
   $: if ($queueOpen !== lastOpen) {
-    if ($queueOpen) items = [...$playlist];
+    if ($queueOpen) {
+      items = [...$playlist];
+      from = $index;
+      showAll = false;
+    }
     lastOpen = $queueOpen;
   }
 
@@ -82,7 +94,8 @@
   </svelte:fragment>
 
   <ol class="rows">
-    {#each items as t, i (t.video_id)}
+    {#each visible as t, k (t.video_id)}
+      {@const i = offset + k}
       <li class="row" class:now={t.video_id === nowId}>
         <span class="pos">{t.video_id === nowId ? '▶' : i + 1}</span>
         <span class="meta">
@@ -110,12 +123,21 @@
       </li>
     {/each}
   </ol>
+  {#if visible.length < items.length}
+    <button class="btn-brutal-ghost show-all" type="button" on:click={() => (showAll = true)}
+      >Show all {items.length} tracks</button
+    >
+  {/if}
 
   <button class="btn-brutal apply" type="button" on:click={apply}>Apply queue</button>
   <p class="note">Reordering/removing here is a one-off edit of the current queue (not saved).</p>
 </Sheet>
 
 <style>
+  .show-all {
+    display: block;
+    margin: 14px auto;
+  }
   /* slotted title count (styled in this component's scope) */
   .count {
     font-family: 'VT323', monospace;
