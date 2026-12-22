@@ -163,6 +163,9 @@
         session: msg.payload.sessionState,
         scoreboard: msg.payload.scoreboard || [],
         yearRange: msg.payload.yearRange || { min: 1900, max: new Date().getFullYear() },
+        // The role may have been revoked while we were away; a grant is re-sent.
+        isController: false,
+        autoCountdownEndsAt: null,
         // Whatever happened while we were away: drop state of an older round.
         ...(msg.payload.sessionState?.round === s.session?.round
           ? {}
