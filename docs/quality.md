@@ -38,7 +38,7 @@ currently **50 tests**:
 ## E2E (Playwright, touch emulation)
 
 The suite is hermetic: `playwright.config.js` starts a local PeerJS broker
-(`e2e/support/broker.js`) and a dev server pointed at it, and
+(`e2e/support/broker.js`) and a production build pointed at it, and
 `e2e/support/fixtures.js` replaces the YouTube IFrame API with a small fake
 player. Connected-mode specs use real WebRTC between browser contexts, so a
 failure there is a real failure and never skipped.

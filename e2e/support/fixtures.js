@@ -142,7 +142,7 @@ export const test = base.extend({
     const contexts = [];
     const errors = [];
     await use(async (descriptor) => {
-      const context = await browser.newContext(devices[descriptor]);
+      const context = await browser.newContext({ ...devices[descriptor], serviceWorkers: 'block' });
       contexts.push(context);
       await stubExternals(context);
       await context.addInitScript(trackPeerConnections);
