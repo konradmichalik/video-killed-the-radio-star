@@ -16,7 +16,7 @@ npm run test:watch    # Vitest watch mode
 npm run test:e2e      # Playwright — iPhone 13 + iPad (landscape)
 ```
 
-CI runs `lint`, `format:check`, `check`, `test`, and `build` on every push. The Playwright E2E job is gated by `if: false` in `.github/workflows/ci.yml` — enable it after installing browser binaries on the runner.
+CI runs `lint`, `format:check`, `check`, `test`, `build`, and the Playwright E2E suite (Chromium, local PeerJS broker) on every push.
 
 ## 🎬 Dev Review Mode
 

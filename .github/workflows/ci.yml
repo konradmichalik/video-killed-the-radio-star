@@ -42,12 +42,12 @@ jobs:
       - name: Build
         run: npm run build
 
-  # Optional: real mobile E2E (Playwright). Off by default because it needs
-  # browser binaries. Enable by removing the `if: false`.
+  # Real multiplayer + touch E2E. Hermetic: local PeerJS broker, stubbed YouTube.
   e2e:
-    name: E2E (mobile)
-    runs-on: ubuntu-latest
-    if: false
+    name: E2E (Chromium)
+    # Playwright supports new Ubuntu images with a delay; don't follow -latest.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,5 +55,14 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Show the page state of failed tests
+        if: failure()
+        run: tail -n +1 test-results/*/error-context.md
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
