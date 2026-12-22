@@ -1,5 +1,5 @@
 <script>
-  import { videos, playlist, index, searchOpen, guideOpen } from '../lib/stores.js';
+  import { videos, playlist, index, searchOpen, guideOpen, favoritesMode } from '../lib/stores.js';
   import { searchVideos, shuffle } from '../lib/data.js';
   import { loadQueue, resetErrors } from '../lib/player.js';
   import Sheet from './Sheet.svelte';
@@ -28,6 +28,7 @@
     const rest = shuffle($videos.filter((x) => x.video_id !== v.video_id));
     playlist.set([v, ...rest]);
     index.set(0);
+    favoritesMode.set(false); // full catalogue again, see Queue's remove()
     resetErrors();
     searchOpen.set(false);
     query = '';
