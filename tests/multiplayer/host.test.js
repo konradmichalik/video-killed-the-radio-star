@@ -101,6 +101,16 @@ describe('welcome', () => {
   });
 });
 
+describe('leaving a game', () => {
+  it('starts the next room without the previous players', async () => {
+    phone('kim');
+    host.setController('kim');
+    host.leaveGame();
+    await host.startMode('connected');
+    expect(get(room).players).toEqual([]);
+  });
+});
+
 describe('what phones may do', () => {
   it('ignores invalid guesses and guesses from strangers', () => {
     const kim = phone('kim');
