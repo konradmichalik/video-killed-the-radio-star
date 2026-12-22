@@ -222,34 +222,22 @@
   // Close the sheet so the celebration sits unobstructed on the TV.
   $: if ($finalPlayers) gameSheetOpen = false;
 
+  const PANELS = [controlsOpen, settingsOpen, guideOpen, queueOpen, searchOpen];
+  $: panelOpen = $controlsOpen || $settingsOpen || $guideOpen || $queueOpen || $searchOpen;
+  // Blocks input like the panels, but never dims the picture: everyone in the
+  // room is watching it while the host uses the sheet.
+  $: gameOverlayOpen = gameSheetOpen || !!$finalPlayers;
+
   // Keyboard / remote control (desktop). Ignored while typing in form controls.
   function onKey(e) {
     if (isPhoneMode) return;
     // Escape always closes an open panel, even when a control inside is focused
     if (e.key === 'Escape') {
-      if ($controlsOpen) {
+      const open = PANELS.find((panel) => get(panel));
+      if (open || gameSheetOpen) {
         e.preventDefault();
-        controlsOpen.set(false);
-        return;
-      }
-      if ($settingsOpen) {
-        e.preventDefault();
-        settingsOpen.set(false);
-        return;
-      }
-      if ($guideOpen) {
-        e.preventDefault();
-        guideOpen.set(false);
-        return;
-      }
-      if ($queueOpen) {
-        e.preventDefault();
-        queueOpen.set(false);
-        return;
-      }
-      if ($searchOpen) {
-        e.preventDefault();
-        searchOpen.set(false);
+        if (open) open.set(false);
+        else gameSheetOpen = false;
         return;
       }
     }
@@ -265,7 +253,7 @@
       return;
     }
     // while a panel is open, don't let transport keys through
-    if ($guideOpen || $queueOpen || $searchOpen || $settingsOpen || $controlsOpen) return;
+    if (panelOpen || gameOverlayOpen) return;
     switch (e.key) {
       case ' ':
         e.preventDefault();
@@ -329,14 +317,8 @@
 {:else}
   <main
     id="tv"
-    class:dimmed={$guideOpen || $queueOpen || $searchOpen || $settingsOpen || $controlsOpen}
-    inert={$guideOpen ||
-      $queueOpen ||
-      $searchOpen ||
-      $settingsOpen ||
-      $controlsOpen ||
-      !!$loadError ||
-      undefined}
+    class:dimmed={panelOpen}
+    inert={panelOpen || gameOverlayOpen || !!$loadError || undefined}
     aria-label="Music video channel"
   >
     <div id="player"></div>
