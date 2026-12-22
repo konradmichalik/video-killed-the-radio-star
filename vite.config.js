@@ -10,8 +10,7 @@ export default defineConfig({
   plugins: [
     svelte(),
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      registerType: 'prompt', // main.js decides when to update
       // we ship our own hand-written public/manifest.json
       manifest: false,
       workbox: {
