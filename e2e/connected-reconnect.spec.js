@@ -80,3 +80,16 @@ test('final scoreboard stays up after the host closes the room', async ({
   await expect(kim.getByText('Final scoreboard')).toBeVisible();
   await expect(kim.locator('.banner')).toHaveCount(0);
 });
+
+test('a room accepts new phones again after a broker outage', async ({
+  room: { tv },
+  joinPhone,
+}) => {
+  const badge = tv.locator('.room-meta .badge');
+  await setBroker(tv, false);
+  await expect(badge).toHaveText(/reconnecting/i);
+  await tv.waitForTimeout(3000);
+  await setBroker(tv, true);
+  await expect(badge).toHaveText(/connected/i, { timeout: 15_000 });
+  await joinPhone('Kim');
+});

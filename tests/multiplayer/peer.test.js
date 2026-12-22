@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { checkBrokerReachable, joinRoom } from '../../src/lib/multiplayer/peer.js';
+import { checkBrokerReachable, hostRoom, joinRoom } from '../../src/lib/multiplayer/peer.js';
 import {
   PEER_CONNECT_TIMEOUT_MS,
   PEER_RECONNECT_BACKOFF_MS,
@@ -9,9 +9,11 @@ import {
 // Minimal in-memory stand-in for the peerjs Peer class. Emits 'open' on a
 // microtask so waitForOpen resolves after handlers are registered, exactly
 // like the real broker handshake (just faster).
-const { FakePeer } = vi.hoisted(() => {
+const { FakePeer, FakeConn } = vi.hoisted(() => {
   class FakeConn {
-    constructor() {
+    constructor(peer) {
+      this.peer = peer;
+      this.sent = [];
       this.handlers = {};
       this.open = false;
     }
@@ -20,6 +22,12 @@ const { FakePeer } = vi.hoisted(() => {
     }
     emit(ev, ...args) {
       this.handlers[ev]?.(...args);
+    }
+    send(message) {
+      this.sent.push(message);
+    }
+    close() {
+      this.emit('close');
     }
   }
   class FakePeer {
@@ -47,7 +55,7 @@ const { FakePeer } = vi.hoisted(() => {
       this.destroyed = true;
     }
   }
-  return { FakePeer };
+  return { FakePeer, FakeConn };
 });
 
 vi.mock('peerjs', () => ({ Peer: FakePeer }));
@@ -222,5 +230,65 @@ describe('joinRoom reconnect', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(FakePeer.instances.length).toBe(count);
     expect(h.onReconnecting).not.toHaveBeenCalled();
+  });
+});
+
+describe('hostRoom', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  async function hosted(handlers = {}) {
+    const host = await hostRoom('VKTRS-ABCD', handlers);
+    const peer = FakePeer.instances.at(-1);
+    peer.reconnect = vi.fn();
+    const join = (id) => {
+      const conn = new FakeConn(id);
+      peer.emit('connection', conn);
+      conn.emit('open');
+      return conn;
+    };
+    return { host, peer, join };
+  }
+
+  it('retries the broker with backoff and keeps retrying at the last delay', async () => {
+    const onBrokerStatus = vi.fn();
+    const { host, peer } = await hosted({ onBrokerStatus });
+    const last = PEER_RECONNECT_BACKOFF_MS.at(-1);
+
+    let calls = 0;
+    for (const delay of [...PEER_RECONNECT_BACKOFF_MS, last, last]) {
+      peer.emit('disconnected');
+      vi.advanceTimersByTime(delay - 1);
+      expect(peer.reconnect).toHaveBeenCalledTimes(calls);
+      vi.advanceTimersByTime(1);
+      expect(peer.reconnect).toHaveBeenCalledTimes(++calls);
+    }
+    expect(onBrokerStatus).toHaveBeenLastCalledWith('unreachable');
+
+    peer.emit('open');
+    expect(onBrokerStatus).toHaveBeenLastCalledWith('open');
+    peer.emit('disconnected');
+    expect(onBrokerStatus).toHaveBeenLastCalledWith('reconnecting');
+
+    host.close();
+    vi.advanceTimersByTime(last);
+    expect(peer.reconnect).toHaveBeenCalledTimes(calls);
+  });
+
+  it('replaces the old link of a returning phone and ignores its late close', async () => {
+    const onLeave = vi.fn();
+    const { host, join } = await hosted({ onLeave });
+    const before = join('VKTRS-PEER-x');
+    const after = join('VKTRS-PEER-x');
+    before.emit('close');
+
+    host.broadcast('round');
+    expect(after.sent).toEqual(['round']);
+    expect(before.sent).toEqual([]);
+    expect(onLeave).not.toHaveBeenCalled();
+
+    after.emit('close');
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(host.peerCount()).toBe(0);
   });
 });

@@ -67,11 +67,16 @@ export async function hostRoom(roomId, handlers = {}) {
 
   peer.on('connection', (conn) => {
     conn.on('open', () => {
+      // A phone can be back before we notice that its old link is dead.
+      const stale = conns.get(conn.peer);
       conns.set(conn.peer, conn);
+      stale?.close();
       handlers.onJoin?.(conn.peer);
     });
     conn.on('data', (raw) => handlers.onMessage?.(conn.peer, raw));
     conn.on('close', () => {
+      // The late close of a replaced link must not take the new one down.
+      if (conns.get(conn.peer) !== conn) return;
       conns.delete(conn.peer);
       handlers.onLeave?.(conn.peer);
     });
@@ -83,23 +88,20 @@ export async function hostRoom(roomId, handlers = {}) {
   // stops registering the room id — so the QR/code stops resolving and NO new
   // phone can join, no matter how often it reloads. The host id is deterministic
   // (the room code), so re-registering the SAME id re-opens the room and lets
-  // clients (which reconnect with backoff) come back. Cap the attempts so a
-  // permanently-dead network surfaces 'unreachable' instead of looping forever.
+  // clients (which reconnect with backoff) come back. Keep trying at the last
+  // delay: the room is still alive over P2P, so the host never has a reason to
+  // give up. 'unreachable' only tells the user that it is taking long.
   let destroyed = false;
   let brokerAttempts = 0;
+  let brokerTimer = null;
   peer.on('disconnected', () => {
     if (destroyed) return;
-    if (brokerAttempts >= PEER_RECONNECT_BACKOFF_MS.length) {
-      handlers.onBrokerStatus?.('unreachable');
-      return;
-    }
+    const last = PEER_RECONNECT_BACKOFF_MS.length - 1;
+    const delay = PEER_RECONNECT_BACKOFF_MS[Math.min(brokerAttempts, last)];
+    handlers.onBrokerStatus?.(brokerAttempts > last ? 'unreachable' : 'reconnecting');
     brokerAttempts++;
-    handlers.onBrokerStatus?.('reconnecting');
-    try {
-      peer.reconnect();
-    } catch {
-      handlers.onBrokerStatus?.('unreachable');
-    }
+    clearTimeout(brokerTimer);
+    brokerTimer = setTimeout(() => peer.reconnect(), delay);
   });
   peer.on('open', () => {
     if (destroyed) return;
@@ -129,6 +131,7 @@ export async function hostRoom(roomId, handlers = {}) {
     },
     close() {
       destroyed = true;
+      clearTimeout(brokerTimer);
       try {
         peer.destroy();
       } catch {
