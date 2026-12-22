@@ -1,6 +1,5 @@
 <!-- src/components/game/HostRoomView.svelte -->
 <script>
-  import { onDestroy, tick } from 'svelte';
   import PlayerList from './PlayerList.svelte';
   import Scoreboard from './Scoreboard.svelte';
   import NetworkBadge from './NetworkBadge.svelte';
@@ -25,34 +24,31 @@
     cancelAutoContinue,
   } from '../../lib/multiplayer/host.js';
 
-  let nowMs = Date.now();
-  let cdInterval = null;
-  $: if ($autoCountdown && !cdInterval) {
-    cdInterval = setInterval(() => (nowMs = Date.now()), 250);
-  } else if (!$autoCountdown && cdInterval) {
-    clearInterval(cdInterval);
-    cdInterval = null;
-  }
-  $: cdRemaining = $autoCountdown
-    ? Math.max(0, Math.ceil(($autoCountdown.endsAt - nowMs) / 1000))
-    : 0;
-  onDestroy(() => cdInterval && clearInterval(cdInterval));
+  let nowMs = $state(Date.now());
+  $effect(() => {
+    if (!$autoCountdown) return;
+    nowMs = Date.now();
+    const timer = setInterval(() => (nowMs = Date.now()), 250);
+    return () => clearInterval(timer);
+  });
+  let cdRemaining = $derived(
+    $autoCountdown ? Math.max(0, Math.ceil(($autoCountdown.endsAt - nowMs) / 1000)) : 0,
+  );
 
-  $: ({ players, submissions, session } = $room);
-  $: connectedCount = players.filter((p) => p.connected).length;
-  $: ({
+  let { players, submissions, session } = $derived($room);
+  let connectedCount = $derived(players.filter((p) => p.connected).length);
+  let {
     code: roomCode,
     joinUrl,
     error: roomError,
     brokerStatus,
-  } = $hostedRoom ?? { brokerStatus: 'connecting' });
+  } = $derived($hostedRoom ?? { brokerStatus: 'connecting' });
 
-  let qrEl;
-  let qrError = '';
-  let activeTab = 'room'; // 'room' | 'game'
+  let qrEl = $state();
+  let qrError = $state('');
+  let activeTab = $state('room'); // 'room' | 'game'
 
   async function drawQr() {
-    if (!qrEl || !joinUrl) return;
     try {
       const { default: QRCode } = await import('qrcode');
       await QRCode.toCanvas(qrEl, joinUrl, { width: 200, margin: 1 });
@@ -62,27 +58,28 @@
     }
   }
 
-  // Re-draw whenever the canvas remounts (tab switch) or the join URL changes.
-  // The canvas only exists while the ROOM tab is active, so we also key on
-  // activeTab to retrigger after a tab toggle.
-  $: if (activeTab === 'room' && qrEl && joinUrl) {
-    tick().then(drawQr);
-  }
+  // Re-draw whenever the canvas remounts (it only exists in the ROOM tab) or the
+  // join URL changes.
+  $effect(() => {
+    if (qrEl && joinUrl) drawQr();
+  });
 
-  $: phase = session?.phase || 'idle';
-  $: round = session?.round || 0;
-  $: submittedCount = Object.keys(submissions).length;
+  let phase = $derived(session?.phase || 'idle');
+  let round = $derived(session?.round || 0);
+  let submittedCount = $derived(Object.keys(submissions).length);
   // "Everyone locked in" — accounts for the case where a player submitted and
   // then disconnected mid-round (submittedCount can exceed connectedCount).
-  $: everyoneReady = connectedCount > 0 && submittedCount >= connectedCount;
-  $: missingCount = Math.max(0, connectedCount - submittedCount);
+  let everyoneReady = $derived(connectedCount > 0 && submittedCount >= connectedCount);
+  let missingCount = $derived(Math.max(0, connectedCount - submittedCount));
 
   // Auto-switch to GAME tab when a round starts so the host sees status + controls.
-  $: if (session?.phase === 'guessing') activeTab = 'game';
+  $effect(() => {
+    if (phase === 'guessing') activeTab = 'game';
+  });
 
   // Reveal flow: if not everyone has locked in, surface a confirm overlay so
   // the host doesn't accidentally end the round on the slowpoke.
-  let confirmRevealOpen = false;
+  let confirmRevealOpen = $state(false);
   function onRevealClick() {
     if (everyoneReady) {
       reveal();
@@ -101,18 +98,16 @@
     <button
       type="button"
       role="tab"
-      class="tab"
-      class:active={activeTab === 'room'}
+      class={['tab', activeTab === 'room' && 'active']}
       aria-selected={activeTab === 'room'}
-      on:click={() => (activeTab = 'room')}>ROOM</button
+      onclick={() => (activeTab = 'room')}>ROOM</button
     >
     <button
       type="button"
       role="tab"
-      class="tab"
-      class:active={activeTab === 'game'}
+      class={['tab', activeTab === 'game' && 'active']}
       aria-selected={activeTab === 'game'}
-      on:click={() => (activeTab = 'game')}>GAME</button
+      onclick={() => (activeTab = 'game')}>GAME</button
     >
   </div>
 
@@ -152,8 +147,8 @@
         {players}
         {submissions}
         editable={true}
-        on:kick={(e) => kickPlayer(e.detail.playerId)}
-        on:setController={(e) => setController(e.detail.playerId)}
+        onkick={kickPlayer}
+        onsetcontroller={setController}
       />
     </div>
   {:else}
@@ -175,21 +170,20 @@
 
     <div class="controls">
       {#if phase === 'idle'}
-        <button class="cta" on:click={startRound} disabled={connectedCount === 0}
-          >Start round</button
+        <button class="cta" onclick={startRound} disabled={connectedCount === 0}>Start round</button
         >
       {:else if phase === 'guessing'}
-        <button class="cta" class:ready={everyoneReady} on:click={onRevealClick}>Reveal</button>
+        <button class={['cta', everyoneReady && 'ready']} onclick={onRevealClick}>Reveal</button>
       {:else}
-        <button class="cta" on:click={nextRound}>Next round</button>
+        <button class="cta" onclick={nextRound}>Next round</button>
       {/if}
-      <button class="ghost" on:click={endGame}>End game</button>
+      <button class="ghost" onclick={endGame}>End game</button>
     </div>
 
     {#if $autoCountdown}
       <div class="countdown" role="status" aria-live="polite">
         <span class="countdown-label">Next round in {cdRemaining}s</span>
-        <button type="button" class="ghost" on:click={cancelAutoContinue}>Cancel</button>
+        <button type="button" class="ghost" onclick={cancelAutoContinue}>Cancel</button>
       </div>
     {/if}
 
@@ -197,30 +191,26 @@
       label="AUTO-START"
       hint="(start a round when a new song plays)"
       checked={$autoStartRound}
-      on:toggle={() => autoStartRound.update((v) => !v)}
+      ontoggle={() => autoStartRound.update((v) => !v)}
     />
 
     <Toggle
       label="AUTO-CONTINUE"
       hint="(roll the next round after the reveal)"
       checked={$autoAdvanceReveal}
-      on:toggle={() => autoAdvanceReveal.update((v) => !v)}
+      ontoggle={() => autoAdvanceReveal.update((v) => !v)}
     />
 
     <Toggle
       label="EXACT BONUS"
       hint="(+2 points on a direct hit)"
       checked={$exactMatchBonus}
-      on:toggle={() => exactMatchBonus.update((v) => !v)}
+      ontoggle={() => exactMatchBonus.update((v) => !v)}
     />
 
     <div>
       <h4 class="lists-title">Scoreboard</h4>
-      <Scoreboard
-        {players}
-        editable
-        on:scoreChange={(e) => changeScore(e.detail.playerId, e.detail.delta)}
-      />
+      <Scoreboard {players} editable onscorechange={changeScore} />
     </div>
   {/if}
 </section>
@@ -229,8 +219,8 @@
   <ConfirmDialog
     title="Reveal anyway?"
     confirmLabel="Reveal anyway"
-    on:cancel={() => (confirmRevealOpen = false)}
-    on:confirm={confirmReveal}
+    oncancel={() => (confirmRevealOpen = false)}
+    onconfirm={confirmReveal}
   >
     {missingCount}
     {missingCount === 1 ? 'player has' : 'players have'} not locked in a guess yet.

@@ -6,6 +6,8 @@ const powerOn = async (page) => {
   await page.goto('/');
   await page.getByRole('button', { name: /turn on tv/i }).tap();
   await expect(page.locator('#touch-overlay')).toBeAttached();
+  // The player loads its playlist a moment later; skipping before that is lost.
+  await expect.poll(() => page.evaluate(() => window.__yt?.ids.length)).toBeGreaterThan(0);
 };
 
 test('starts at the current track and shows the rest on demand', async ({ page }) => {

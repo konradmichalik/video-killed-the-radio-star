@@ -77,7 +77,6 @@ export const playDuration = writable(0); // current track duration in seconds
 export const showUpNext = writable(false); // "coming up" teaser near the end of a clip
 export const reannounce = writable(0); // bump to re-show the lower third mid-song
 export const revealHint = writable(0); // bump to reveal the now-playing info once
-export const helpHint = writable(0); // bump to re-show the gesture/key cheatsheet
 export const loadError = writable(null); // string when the channel can't play (data/dead)
 export const needsUnmute = writable(false); // autoplay started muted -> ask for a tap
 export const adPlaying = writable(false); // true while YouTube plays a pre-roll / mid-roll ad

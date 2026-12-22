@@ -7,12 +7,12 @@
   import Scoreboard from './Scoreboard.svelte';
   import { leaveGame, playAgain } from '../../lib/multiplayer/host.js';
 
-  export let players = []; // [{id, name, score, connected}]
+  let { players = [] } = $props();
 
-  $: sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
-  $: winner = sorted[0];
-  $: winnerName = winner?.name || 'Nobody';
-  $: winnerScore = winner?.score || 0;
+  let sorted = $derived([...players].sort((a, b) => (b.score || 0) - (a.score || 0)));
+  let winner = $derived(sorted[0]);
+  let winnerName = $derived(winner?.name || 'Nobody');
+  let winnerScore = $derived(winner?.score || 0);
 </script>
 
 <div class="curtain" role="dialog" aria-modal="true" aria-label="Game over">
@@ -83,8 +83,8 @@
     </div>
 
     <div class="actions">
-      <button class="btn-brutal cta" type="button" on:click={playAgain}>Play again</button>
-      <button class="btn-brutal-ghost" type="button" on:click={leaveGame}>Close room</button>
+      <button class="btn-brutal cta" type="button" onclick={playAgain}>Play again</button>
+      <button class="btn-brutal-ghost" type="button" onclick={leaveGame}>Close room</button>
     </div>
   </div>
 </div>

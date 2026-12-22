@@ -9,9 +9,9 @@
   } from '../lib/stores.js';
   import { LOWER_THIRD_MS, LOWER_THIRD_TRACK_CHANGE_DELAY_MS } from '../lib/constants.js';
 
-  let visible = false;
+  let visible = $state(false);
   let timer;
-  let v = null;
+  let v = $state(null);
 
   let lastId = null;
   let lastHints = true;
@@ -19,7 +19,7 @@
   let lastReann = 0;
 
   // React to track changes, the info toggle, manual reveals, and the mid-song re-show.
-  $: react($currentVideo, $songInfoVisible, $revealHint, $reannounce, $adPlaying);
+  $effect(() => react($currentVideo, $songInfoVisible, $revealHint, $reannounce, $adPlaying));
 
   function react(video, hints, reveal, reann, adOn) {
     if (!video) return;
@@ -85,7 +85,7 @@
 </script>
 
 {#if v}
-  <div id="lower-third" class:show={visible} class:hide={!visible}>
+  <div class={[visible && 'show', !visible && 'hide']} id="lower-third">
     <div class="lt-bar"></div>
     <div class="lt-text">
       <div class="lt-artist">{v.artist}</div>

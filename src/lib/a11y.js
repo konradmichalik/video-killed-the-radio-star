@@ -1,16 +1,15 @@
-// Small accessibility helpers as Svelte actions.
+// Small accessibility helpers as Svelte attachments.
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Focus trap for a dialog/sheet. `use:trapFocus={isOpen}`.
- * When open: remembers the previously focused element, moves focus into the
- * node (which should have tabindex="-1"), and cycles Tab within it.
- * When closed: restores focus to where it was.
+ * Focus trap for a dialog/sheet: `{@attach isOpen && trapFocus}`.
+ * Moves focus into the node (which should have tabindex="-1") and cycles Tab
+ * within it. When detached, focus returns to where it was.
  */
-export function trapFocus(node, enabled) {
-  let previous = null;
+export function trapFocus(node) {
+  const previous = document.activeElement;
 
   const visibleFocusables = () =>
     Array.from(node.querySelectorAll(FOCUSABLE)).filter((el) => el.offsetParent !== null);
@@ -35,37 +34,19 @@ export function trapFocus(node, enabled) {
     }
   }
 
-  function activate() {
-    previous = document.activeElement;
-    node.addEventListener('keydown', onKey);
-    const target = node.querySelector('[data-autofocus]') || node;
-    requestAnimationFrame(() => target.focus());
-  }
+  node.addEventListener('keydown', onKey);
+  const target = node.querySelector('[data-autofocus]') || node;
+  requestAnimationFrame(() => target.focus());
 
-  function deactivate() {
+  return () => {
     node.removeEventListener('keydown', onKey);
-    const prev = previous;
-    previous = null;
-    if (prev && typeof prev.focus === 'function') prev.focus();
-  }
-
-  if (enabled) activate();
-
-  return {
-    update(now) {
-      if (now && !previous) activate();
-      else if (!now && previous) deactivate();
-    },
-    destroy() {
-      node.removeEventListener('keydown', onKey);
-      const prev = previous;
-      previous = null;
-      if (prev && typeof prev.focus === 'function') prev.focus();
-    },
+    // After the current update: what is behind the dialog is inert until then,
+    // and inert elements can't take focus.
+    queueMicrotask(() => previous?.focus?.());
   };
 }
 
-/** Move focus to the node once it mounts. `use:focusOnMount`. */
+/** Move focus to the node once it mounts. `{@attach focusOnMount}`. */
 export function focusOnMount(node) {
   requestAnimationFrame(() => node.focus && node.focus());
 }

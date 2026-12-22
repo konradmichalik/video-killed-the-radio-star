@@ -22,28 +22,27 @@
   import { loadQueue, resetErrors } from '../lib/player.js';
   import { loadFilters, saveFilters } from '../lib/channel.js';
   import { buildPresets } from '../lib/presets.js';
+  import { untrack } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { createEventDispatcher } from 'svelte';
   import Sheet from './Sheet.svelte';
 
-  const dispatch = createEventDispatcher();
+  let { onopengame } = $props();
 
   // Each filter section starts collapsed and shows a teaser; click expands.
-  let openSections = { channels: false, year: false, genres: false, origin: false };
+  let openSections = $state({ channels: false, year: false, genres: false, origin: false });
   function toggleSection(key) {
     openSections = { ...openSections, [key]: !openSections[key] };
   }
 
-  let boundsLo = 1980,
-    boundsHi = 2020;
-  let yearLo = boundsLo,
-    yearHi = boundsHi;
-  let genres = [];
-  let selected = {}; // { [genre]: boolean }
-  let countries = [];
-  let selCountry = {}; // { [country]: boolean }
-  let foot = '';
-  let initd = false;
+  let boundsLo = $state(1980),
+    boundsHi = $state(2020);
+  let yearLo = $state(1980),
+    yearHi = $state(2020);
+  let genres = $state([]);
+  let selected = $state({}); // { [genre]: boolean }
+  let countries = $state([]);
+  let selCountry = $state({}); // { [country]: boolean }
+  let foot = $state('');
 
   // build a { [key]: value } selection map for the genre/country chip state
   function selectionMap(keys, valueOf) {
@@ -51,7 +50,10 @@
   }
 
   // initialise once videos are loaded — restoring the last saved channel if any
-  $: if ($videos.length && !initd) {
+  $effect(() => {
+    if ($videos.length) untrack(initFilters);
+  });
+  function initFilters() {
     [boundsLo, boundsHi] = yearBounds($videos);
     genres = genresOf($videos);
     countries = countriesOf($videos);
@@ -79,7 +81,6 @@
       selected = selectionMap(genres, () => true);
       selCountry = selectionMap(countries, () => true);
     }
-    initd = true;
   }
 
   // keep the two thumbs from crossing
@@ -90,9 +91,9 @@
     if (yearHi < yearLo) yearHi = yearLo;
   }
 
-  $: span = boundsHi - boundsLo || 1;
-  $: fillLeft = ((yearLo - boundsLo) / span) * 100;
-  $: fillRight = 100 - ((yearHi - boundsLo) / span) * 100;
+  let span = $derived(boundsHi - boundsLo || 1);
+  let fillLeft = $derived(((yearLo - boundsLo) / span) * 100);
+  let fillRight = $derived(100 - ((yearHi - boundsLo) / span) * 100);
 
   function toggleGenre(g) {
     selected = { ...selected, [g]: !selected[g] };
@@ -112,16 +113,16 @@
 
   // one-tap channel presets, generated from the data. Favorites preset is
   // prepended whenever the user has tagged at least one track.
-  $: dataPresets = buildPresets($videos);
-  $: presets = [
+  let dataPresets = $derived(buildPresets($videos));
+  let presets = $derived([
     ...($favorites.size > 0
       ? [{ label: `★ Favorites (${$favorites.size})`, isFavorites: true }]
       : []),
     ...dataPresets,
-  ];
-  $: selectedGenreCount = genres.filter((g) => selected[g]).length;
-  $: selectedCountryCount = countries.filter((c) => selCountry[c]).length;
-  $: continentGroups = groupCountriesByContinent(countries);
+  ]);
+  let selectedGenreCount = $derived(genres.filter((g) => selected[g]).length);
+  let selectedCountryCount = $derived(countries.filter((c) => selCountry[c]).length);
+  let continentGroups = $derived(groupCountriesByContinent(countries));
 
   function applyPreset(p) {
     if (p.isFavorites) {
@@ -202,7 +203,7 @@
 
   function openGame() {
     guideOpen.set(false);
-    dispatch('openGame');
+    onopengame();
   }
 </script>
 
@@ -210,18 +211,18 @@
   open={$guideOpen}
   label="TV Guide — filters and presets"
   accent="var(--accent)"
-  on:close={() => guideOpen.set(false)}
+  onclose={() => guideOpen.set(false)}
 >
-  <svelte:fragment slot="title">
+  {#snippet title()}
     <span class="sheet-wordmark" aria-hidden="true">
       <span class="sheet-wm-1">VIDEO KILLED</span>
       <span class="sheet-wm-2">THE RADIO STAR</span>
     </span>
     <span class="sheet-subheading">TV GUIDE</span>
-  </svelte:fragment>
+  {/snippet}
 
-  <svelte:fragment slot="actions">
-    <button class="icon-btn" type="button" aria-label="Game mode" on:click={openGame}>
+  {#snippet actions()}
+    <button class="icon-btn" type="button" aria-label="Game mode" onclick={openGame}>
       <svg
         viewBox="0 0 24 24"
         width="18"
@@ -243,10 +244,10 @@
         <circle cx="16.5" cy="12" r="0.8" fill="currentColor" />
       </svg>
     </button>
-    <button class="icon-btn" type="button" aria-label="Controls reference" on:click={openControls}
+    <button class="icon-btn" type="button" aria-label="Controls reference" onclick={openControls}
       >?</button
     >
-    <button class="icon-btn" type="button" aria-label="Display settings" on:click={openSettings}>
+    <button class="icon-btn" type="button" aria-label="Display settings" onclick={openSettings}>
       <svg
         viewBox="0 0 24 24"
         width="18"
@@ -268,7 +269,7 @@
         <line x1="17" y1="16" x2="23" y2="16" />
       </svg>
     </button>
-    <button class="icon-btn" type="button" aria-label="Search tracks" on:click={openSearch}>
+    <button class="icon-btn" type="button" aria-label="Search tracks" onclick={openSearch}>
       <svg
         viewBox="0 0 16 16"
         width="18"
@@ -283,7 +284,7 @@
         <line x1="10.4" y1="10.4" x2="14.5" y2="14.5" />
       </svg>
     </button>
-    <button class="icon-btn" type="button" aria-label="View queue" on:click={openQueue}>
+    <button class="icon-btn" type="button" aria-label="View queue" onclick={openQueue}>
       <svg
         viewBox="0 0 16 16"
         width="18"
@@ -298,7 +299,7 @@
         <line x1="2" y1="12" x2="14" y2="12" />
       </svg>
     </button>
-  </svelte:fragment>
+  {/snippet}
 
   <p class="library-stat" aria-live="polite">
     // LIBRARY · <strong>{$videos.length}</strong>
@@ -311,19 +312,19 @@
       type="button"
       class="block-header"
       aria-expanded={openSections.channels}
-      on:click={() => toggleSection('channels')}
+      onclick={() => toggleSection('channels')}
     >
       <span class="label">CHANNELS</span>
       <span class="block-preview">
         {presets.length} preset{presets.length === 1 ? '' : 's'}
-        <span class="chev" class:open={openSections.channels}>▾</span>
+        <span class={['chev', openSections.channels && 'open']}>▾</span>
       </span>
     </button>
     {#if openSections.channels}
       <div class="block-body" transition:slide={{ duration: 220 }}>
         <div class="preset-list">
-          {#each presets as p}
-            <button type="button" class="preset-chip" on:click={() => applyPreset(p)}
+          {#each presets as p (p.label)}
+            <button type="button" class="preset-chip" onclick={() => applyPreset(p)}
               >{p.label}</button
             >
           {/each}
@@ -337,12 +338,12 @@
       type="button"
       class="block-header"
       aria-expanded={openSections.year}
-      on:click={() => toggleSection('year')}
+      onclick={() => toggleSection('year')}
     >
       <span class="label">YEAR RANGE</span>
       <span class="block-preview">
         <span class="preview-value">{yearLo} — {yearHi}</span>
-        <span class="chev" class:open={openSections.year}>▾</span>
+        <span class={['chev', openSections.year && 'open']}>▾</span>
       </span>
     </button>
     {#if openSections.year}
@@ -357,7 +358,7 @@
             max={boundsHi}
             aria-label="From year"
             bind:value={yearLo}
-            on:input={clampMin}
+            oninput={clampMin}
           />
           <input
             type="range"
@@ -365,7 +366,7 @@
             max={boundsHi}
             aria-label="To year"
             bind:value={yearHi}
-            on:input={clampMax}
+            oninput={clampMax}
           />
         </div>
       </div>
@@ -377,32 +378,31 @@
       type="button"
       class="block-header"
       aria-expanded={openSections.genres}
-      on:click={() => toggleSection('genres')}
+      onclick={() => toggleSection('genres')}
     >
       <span class="label">GENRES</span>
       <span class="block-preview">
         {selectedGenreCount} of {genres.length} selected
-        <span class="chev" class:open={openSections.genres}>▾</span>
+        <span class={['chev', openSections.genres && 'open']}>▾</span>
       </span>
     </button>
     {#if openSections.genres}
       <div class="block-body" transition:slide={{ duration: 220 }}>
         <div class="bulk-actions">
-          <button type="button" class="bulk-btn" on:click={() => setAllGenres(true)}
+          <button type="button" class="bulk-btn" onclick={() => setAllGenres(true)}
             >Select all</button
           >
-          <button type="button" class="bulk-btn" on:click={() => setAllGenres(false)}
+          <button type="button" class="bulk-btn" onclick={() => setAllGenres(false)}
             >Deselect all</button
           >
         </div>
         <div class="genre-list">
-          {#each genres as g}
+          {#each genres as g (g)}
             <button
               type="button"
-              class="chip"
-              class:on={selected[g]}
+              class={['chip', selected[g] && 'on']}
               aria-pressed={selected[g]}
-              on:click={() => toggleGenre(g)}>{g}</button
+              onclick={() => toggleGenre(g)}>{g}</button
             >
           {/each}
         </div>
@@ -416,21 +416,21 @@
         type="button"
         class="block-header"
         aria-expanded={openSections.origin}
-        on:click={() => toggleSection('origin')}
+        onclick={() => toggleSection('origin')}
       >
         <span class="label">ORIGIN</span>
         <span class="block-preview">
           {selectedCountryCount} of {countries.length} selected
-          <span class="chev" class:open={openSections.origin}>▾</span>
+          <span class={['chev', openSections.origin && 'open']}>▾</span>
         </span>
       </button>
       {#if openSections.origin}
         <div class="block-body" transition:slide={{ duration: 220 }}>
           <div class="bulk-actions">
-            <button type="button" class="bulk-btn" on:click={() => setAllCountries(true)}
+            <button type="button" class="bulk-btn" onclick={() => setAllCountries(true)}
               >Select all</button
             >
-            <button type="button" class="bulk-btn" on:click={() => setAllCountries(false)}
+            <button type="button" class="bulk-btn" onclick={() => setAllCountries(false)}
               >Deselect all</button
             >
           </div>
@@ -438,13 +438,12 @@
             <div class="continent-group">
               <span class="continent-label">{g.label}</span>
               <div class="genre-list">
-                {#each g.countries as c}
+                {#each g.countries as c (c)}
                   <button
                     type="button"
-                    class="chip"
-                    class:on={selCountry[c]}
+                    class={['chip', selCountry[c] && 'on']}
                     aria-pressed={selCountry[c]}
-                    on:click={() => toggleCountry(c)}>{c}</button
+                    onclick={() => toggleCountry(c)}>{c}</button
                   >
                 {/each}
               </div>
@@ -455,7 +454,7 @@
     </section>
   {/if}
 
-  <button class="btn-brutal apply" type="button" on:click={apply}>Play channel</button>
+  <button class="btn-brutal apply" type="button" onclick={apply}>Play channel</button>
   {#if foot}<p class="foot">{foot}</p>{/if}
 </Sheet>
 

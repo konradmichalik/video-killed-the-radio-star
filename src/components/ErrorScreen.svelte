@@ -35,7 +35,7 @@
       <p class="standby">PLEASE STAND BY</p>
       <h1>NO SIGNAL</h1>
       <p class="msg">{$loadError}</p>
-      <button type="button" use:focusOnMount on:click={reload}>↻ RELOAD</button>
+      <button type="button" {@attach focusOnMount} onclick={reload}>↻ RELOAD</button>
     </div>
   </div>
 {/if}

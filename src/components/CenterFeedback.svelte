@@ -11,26 +11,17 @@
       "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M12 2l2.9 6.9 7.5.6-5.7 4.9 1.8 7.4L12 17.8 5.5 21.8l1.8-7.4L1.6 9.5l7.5-.6z'/%3E%3C/svg%3E\")",
   };
 
-  let pulseKey = 0;
-  let glyph = ICONS.play;
-  let icon = 'play';
-
-  $: if ($feedback.n) {
-    icon = $feedback.icon;
-    glyph = ICONS[$feedback.icon] || ICONS.play;
-    pulseKey = $feedback.n;
-  }
-
-  $: isFav = icon === 'fav-on' || icon === 'fav-off';
+  let pulseKey = $derived($feedback.n);
+  let icon = $derived($feedback.icon);
+  let glyph = $derived(ICONS[icon] || ICONS.play);
+  let isFav = $derived(icon === 'fav-on' || icon === 'fav-off');
 </script>
 
 {#key pulseKey}
   {#if pulseKey}
     <div
+      class={[isFav && 'fav', icon === 'fav-on' && 'fav-on', icon === 'fav-off' && 'fav-off']}
       id="center-feedback"
-      class:fav={isFav}
-      class:fav-on={icon === 'fav-on'}
-      class:fav-off={icon === 'fav-off'}
       style="--glyph: {glyph}"
     >
       {#if isFav}

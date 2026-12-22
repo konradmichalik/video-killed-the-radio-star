@@ -1,8 +1,8 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
   import VktrsIcon from './VktrsIcon.svelte';
   import JoinForm from './game/JoinForm.svelte';
-  const dispatch = createEventDispatcher();
+
+  let { onpower } = $props();
 </script>
 
 <div id="start-screen">
@@ -22,7 +22,7 @@
         <span class="word" style="--i: 4">STAR</span>
       </span>
     </h1>
-    <button id="power-btn" type="button" on:click={() => dispatch('power')}>
+    <button id="power-btn" type="button" onclick={onpower}>
       <span class="power-glyph">&#x23FB;</span>
       <span>TURN ON TV</span>
     </button>

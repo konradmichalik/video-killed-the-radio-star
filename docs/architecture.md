@@ -17,7 +17,7 @@ src/
     channel.js              persist the last filter selection
     constants.js            runtime timing values
     game.js                 guess-game scoring (pure)
-    a11y.js                 focus-trap / focus-on-mount actions
+    a11y.js                 focus-trap / focus-on-mount attachments
     wakelock.js             keep the screen awake
     fullscreen.js           fullscreen request
     multiplayer/            Game modes + Connected-mode WebRTC layer

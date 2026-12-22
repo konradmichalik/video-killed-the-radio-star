@@ -1,28 +1,26 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
+  import { untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import { currentVideo, revealHint, revealNowPlaying, recordGuess } from '../lib/stores.js';
 
-  const dispatch = createEventDispatcher();
+  let { onopen } = $props();
 
   // per-track phase: guessing -> revealed -> rated
-  let phase = 'guessing';
+  let phase = $state('guessing');
   let lastId = null;
   let lastReveal = 0;
 
-  // reset for each new track
-  $: id = $currentVideo ? $currentVideo.video_id : null;
-  $: if (id !== lastId) {
+  // A new track starts over. A reveal (button or the "I" key) moves guessing ->
+  // revealed, but only one that came after the track change.
+  let id = $derived($currentVideo?.video_id ?? null);
+  $effect(() => {
+    const trackChanged = id !== lastId;
+    const revealed = $revealHint !== lastReveal;
     lastId = id;
-    phase = 'guessing';
-    lastReveal = $revealHint; // ignore a stale reveal from the previous track
-  }
-
-  // a reveal (button or the "I" key) moves us from guessing -> revealed
-  $: if ($revealHint !== lastReveal) {
     lastReveal = $revealHint;
-    if (phase === 'guessing') phase = 'revealed';
-  }
+    if (trackChanged) phase = 'guessing';
+    else if (revealed && untrack(() => phase) === 'guessing') phase = 'revealed';
+  });
 
   function rate(correct) {
     recordGuess(correct);
@@ -37,20 +35,15 @@
   transition:fade={{ duration: 150 }}
 >
   {#if phase === 'guessing'}
-    <button class="game-bar__cta gold" type="button" on:click={revealNowPlaying}>? Reveal</button>
+    <button class="game-bar__cta gold" type="button" onclick={revealNowPlaying}>? Reveal</button>
   {:else if phase === 'revealed'}
-    <button class="game-bar__cta" type="button" on:click={() => rate(true)}>✓ I knew it</button>
-    <button class="game-bar__cta warn" type="button" on:click={() => rate(false)}>✗ Missed</button>
+    <button class="game-bar__cta" type="button" onclick={() => rate(true)}>✓ I knew it</button>
+    <button class="game-bar__cta warn" type="button" onclick={() => rate(false)}>✗ Missed</button>
   {:else}
     <span class="status">▶ Next track</span>
   {/if}
 
-  <button
-    class="game-bar__ghost"
-    type="button"
-    aria-label="Open game sheet"
-    on:click={() => dispatch('open')}
-  >
+  <button class="game-bar__ghost" type="button" aria-label="Open game sheet" onclick={onopen}>
     Open
   </button>
 </div>

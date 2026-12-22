@@ -19,7 +19,7 @@
   // Mouse-only: show edge hints so desktop users can tell where prev/next
   // tap targets actually live (left and right 25% — see lib/gestures.js).
   // Hidden while a drag is in progress; cleared on pointer leave.
-  let hoverZone = null; // 'prev' | 'center' | 'next' | null
+  let hoverZone = $state(null); // 'prev' | 'center' | 'next' | null
 
   // Touch double-tap requirement for prev/next so accidental edge taps don't
   // skip tracks. First tap arms the action, second tap within DOUBLE_TAP_MS
@@ -181,13 +181,13 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+  class={[$adPlaying && 'passthrough']}
   id="touch-overlay"
-  class:passthrough={$adPlaying}
-  on:pointerdown={down}
-  on:pointerup={up}
-  on:pointercancel={cancel}
-  on:pointermove={move}
-  on:pointerleave={leave}
+  onpointerdown={down}
+  onpointerup={up}
+  onpointercancel={cancel}
+  onpointermove={move}
+  onpointerleave={leave}
 ></div>
 
 {#if hoverZone === 'prev'}

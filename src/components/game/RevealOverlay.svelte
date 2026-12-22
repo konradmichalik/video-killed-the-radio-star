@@ -13,33 +13,36 @@
   // Local-only dismissal so the host can keep listening to the current track
   // without ending the round. Resets automatically because the overlay
   // unmounts when the phase leaves 'revealed' (App.svelte gates the mount).
-  let dismissed = false;
+  let dismissed = $state(false);
 
   // The round's own track: the channel may already be playing the next one.
-  $: video = $room.session?.currentVideo;
-  $: actualYear = video?.year ?? null;
-  $: submissions = $room.submissions || {};
-  $: winners =
-    actualYear != null ? new Set(closestYearWinners(submissions, actualYear)) : new Set();
-  $: playerName = (id) => $room.players.find((p) => p.id === id)?.name || 'Player';
+  let video = $derived($room.session?.currentVideo);
+  let actualYear = $derived(video?.year ?? null);
+  let submissions = $derived($room.submissions || {});
+  let winners = $derived(
+    actualYear != null ? new Set(closestYearWinners(submissions, actualYear)) : new Set(),
+  );
+  let playerName = $derived((id) => $room.players.find((p) => p.id === id)?.name || 'Player');
 
-  $: allRows = Object.entries(submissions)
-    .map(([id, sub]) => ({
-      id,
-      name: playerName(id),
-      guess: sub.year,
-      distance: actualYear != null ? Math.abs(sub.year - actualYear) : null,
-      winner: winners.has(id),
-    }))
-    .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+  let allRows = $derived(
+    Object.entries(submissions)
+      .map(([id, sub]) => ({
+        id,
+        name: playerName(id),
+        guess: sub.year,
+        distance: actualYear != null ? Math.abs(sub.year - actualYear) : null,
+        winner: winners.has(id),
+      }))
+      .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity)),
+  );
 
   // Cap the on-screen list at the top three closest guesses so the overlay
   // still fits a TV when the room is crowded. Scores still update for every
   // player — only the per-round preview is truncated, and we surface "+N
   // more" so the host can see how many didn't make the cut.
   const PODIUM_SIZE = 3;
-  $: rows = allRows.slice(0, PODIUM_SIZE);
-  $: hiddenCount = Math.max(0, allRows.length - rows.length);
+  let rows = $derived(allRows.slice(0, PODIUM_SIZE));
+  let hiddenCount = $derived(Math.max(0, allRows.length - rows.length));
 
   // Surface "+2" on the winner badge when the host has the exact-match bonus
   // toggled on and the winner(s) hit the actual year on the nose. Computed
@@ -48,8 +51,9 @@
   // for the visible winners. Mirrors the points calculation in reveal()
   // (multiplayer/host.js) — both must agree because the scoreboard update has
   // already happened by the time the overlay mounts.
-  $: bonusAwarded =
-    $exactMatchBonus && winners.size > 0 && allRows.some((r) => r.winner && r.distance === 0);
+  let bonusAwarded = $derived(
+    $exactMatchBonus && winners.size > 0 && allRows.some((r) => r.winner && r.distance === 0),
+  );
 </script>
 
 {#if !dismissed}
@@ -70,12 +74,17 @@
       {#if rows.length > 0}
         <ul class="guesses">
           {#each rows as r (r.id)}
-            <li class:winner={r.winner} class:exact={r.winner && r.distance === 0 && bonusAwarded}>
+            <li
+              class={[
+                r.winner && 'winner',
+                r.winner && r.distance === 0 && bonusAwarded && 'exact',
+              ]}
+            >
               <span class="g-name">{r.name}</span>
               <span class="g-guess">{r.guess}</span>
               <span class="g-dist">{r.distance === 0 ? 'EXACT' : `±${r.distance ?? '?'}`}</span>
               {#if r.winner}
-                <span class="g-badge" class:bonus={r.distance === 0 && bonusAwarded}>
+                <span class={['g-badge', r.distance === 0 && bonusAwarded && 'bonus']}>
                   {r.distance === 0 && bonusAwarded ? '★ +2' : 'WINNER'}
                 </span>
               {/if}
@@ -90,10 +99,10 @@
       {/if}
 
       <div class="actions" role="group" aria-label="Reveal actions">
-        <button class="game-bar__ghost" type="button" on:click={() => (dismissed = true)}>
+        <button class="game-bar__ghost" type="button" onclick={() => (dismissed = true)}>
           Keep listening
         </button>
-        <button class="game-bar__cta" type="button" on:click={nextRound}> Next round </button>
+        <button class="game-bar__cta" type="button" onclick={nextRound}> Next round </button>
       </div>
     </div>
   </div>

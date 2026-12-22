@@ -1,11 +1,5 @@
 <script>
-  import { createEventDispatcher } from 'svelte';
-
-  export let label;
-  export let checked = false;
-  export let hint = '';
-
-  const dispatch = createEventDispatcher();
+  let { label, checked = false, hint = '', ontoggle } = $props();
 </script>
 
 <div class="toggle-row">
@@ -14,12 +8,11 @@
   >
   <button
     type="button"
-    class="switch"
-    class:on={checked}
+    class={['switch', checked && 'on']}
     role="switch"
     aria-checked={checked}
     aria-label={label}
-    on:click={() => dispatch('toggle')}
+    onclick={ontoggle}
   >
     <span class="knob"></span>
     <span class="switch-label">{checked ? 'ON' : 'OFF'}</span>

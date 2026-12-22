@@ -7,8 +7,10 @@
   resulting <path> + transform back into here when iterating on the V.
 -->
 <script>
-  export let size = 56; // square px (the SVG is intrinsically 64×64; CSS scales)
-  export let title = 'VKTRS';
+  let {
+    size = 56, // square px (the SVG is intrinsically 64×64; CSS scales)
+    title = 'VKTRS',
+  } = $props();
 </script>
 
 <svg

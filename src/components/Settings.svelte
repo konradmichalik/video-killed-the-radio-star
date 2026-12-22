@@ -9,39 +9,38 @@
   label="Display settings"
   accent="var(--accent-2)"
   backLabel="Back to TV Guide"
-  on:close={() => settingsOpen.set(false)}
-  on:back={() => {
+  onclose={() => settingsOpen.set(false)}
+  onback={() => {
     settingsOpen.set(false);
     guideOpen.set(true);
   }}
 >
-  <svelte:fragment slot="title">
+  {#snippet title()}
     <span class="sheet-wordmark" aria-hidden="true">
       <span class="sheet-wm-1">VIDEO KILLED</span>
       <span class="sheet-wm-2">THE RADIO STAR</span>
     </span>
     <span class="sheet-subheading">SETTINGS</span>
-  </svelte:fragment>
+  {/snippet}
 
   <p class="intro">Display options for the channel. Changes apply instantly.</p>
 
-  <Toggle label="CRT TUBE FILTER" checked={$crtOn} on:toggle={() => crtOn.update((v) => !v)} />
+  <Toggle label="CRT TUBE FILTER" checked={$crtOn} ontoggle={() => crtOn.update((v) => !v)} />
   <Toggle
     label="SONG INFO"
     hint="(off = guess mode)"
     checked={$hintsOn}
-    on:toggle={() => hintsOn.update((v) => !v)}
+    ontoggle={() => hintsOn.update((v) => !v)}
   />
-  <Toggle label="STATION LOGO" checked={$logoOn} on:toggle={() => logoOn.update((v) => !v)} />
+  <Toggle label="STATION LOGO" checked={$logoOn} ontoggle={() => logoOn.update((v) => !v)} />
   <Toggle
     label="PROGRESS BAR"
     hint="(bottom edge)"
     checked={$progressOn}
-    on:toggle={() => progressOn.update((v) => !v)}
+    ontoggle={() => progressOn.update((v) => !v)}
   />
 
-  <button class="btn-brutal done" type="button" on:click={() => settingsOpen.set(false)}
-    >Done</button
+  <button class="btn-brutal done" type="button" onclick={() => settingsOpen.set(false)}>Done</button
   >
 </Sheet>
 

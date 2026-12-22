@@ -1,17 +1,17 @@
 <!-- src/components/game/PlayerList.svelte -->
 <script>
-  import { createEventDispatcher } from 'svelte';
-
-  export let players = [];
-  export let submissions = {}; // {[playerId]: {year}}
-  export let editable = false;
-
-  const dispatch = createEventDispatcher();
+  let {
+    players = [],
+    submissions = {}, // {[playerId]: {year}}
+    editable = false,
+    onkick, // (playerId)
+    onsetcontroller, // (playerId, or null to revoke)
+  } = $props();
 </script>
 
 <ul class="players">
   {#each players as p (p.id)}
-    <li class:offline={!p.connected}>
+    <li class={[!p.connected && 'offline']}>
       <span class="dot" aria-hidden="true"></span>
       <span class="name">{p.name || 'Player'}</span>
       {#if submissions[p.id]}
@@ -19,13 +19,12 @@
       {/if}
       {#if editable}
         <button
-          class="ctrl"
+          class={['ctrl', p.isController && 'active']}
           type="button"
-          class:active={p.isController}
           aria-pressed={p.isController}
           aria-label={p.isController ? 'Revoke game control' : 'Give game control'}
           title={p.isController ? 'Revoke game control' : 'Give game control'}
-          on:click={() => dispatch('setController', { playerId: p.isController ? null : p.id })}
+          onclick={() => onsetcontroller(p.isController ? null : p.id)}
         >
           <svg
             viewBox="0 0 24 24"
@@ -41,11 +40,8 @@
             <line x1="4" y1="20" x2="20" y2="20" />
           </svg>
         </button>
-        <button
-          class="kick"
-          type="button"
-          aria-label="Remove player"
-          on:click={() => dispatch('kick', { playerId: p.id })}>✕</button
+        <button class="kick" type="button" aria-label="Remove player" onclick={() => onkick(p.id)}
+          >✕</button
         >
       {/if}
     </li>

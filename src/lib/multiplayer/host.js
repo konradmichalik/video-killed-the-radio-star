@@ -2,9 +2,9 @@
 // phones. State lives in the stores; components call the exported actions
 // directly. The phone side is client.js.
 //
-// App.svelte calls rebindRound / armAutoStart / armAutoContinue from reactive
-// statements rather than store subscriptions here: those run after a batch of
-// store updates has settled (playlist + index change in two steps).
+// App.svelte calls rebindRound / armAutoStart / armAutoContinue from effects
+// rather than store subscriptions here: effects run after a batch of store
+// updates has settled (playlist + index change in two steps).
 import { get } from 'svelte/store';
 import {
   videos,
