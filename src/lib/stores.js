@@ -212,6 +212,13 @@ favorites.subscribe((v) => {
 // 'solo' | 'connected' | null — null means no active game.
 export const gameMode = writable(null);
 
+// Whether artist/title/year may be on screen: the user's setting, but never
+// during a game. Derived so that a game can't leave the setting changed behind.
+export const songInfoVisible = derived(
+  [hintsOn, gameMode],
+  ([$hintsOn, $gameMode]) => $hintsOn && !$gameMode,
+);
+
 // TV-side room state. Source of truth for the connected game.
 export const room = writable(EMPTY_ROOM);
 // How phones reach that room: { code, joinUrl, error, brokerStatus }, null when

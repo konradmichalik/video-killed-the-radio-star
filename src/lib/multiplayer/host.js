@@ -10,7 +10,6 @@ import {
   videos,
   playlist,
   currentVideo,
-  hintsOn,
   gameMode,
   room,
   hostedRoom,
@@ -47,9 +46,6 @@ import { closestYearWinners } from './scoring.js';
 
 // Connected-mode host handle (PeerJS room). null when not hosting.
 let host = null;
-
-// Remember the user's Song Info preference so we can restore it after a game.
-let priorHintsOn = null;
 
 // Removed players stay out for as long as this room is open.
 const kickedIds = new Set();
@@ -194,9 +190,6 @@ export async function startMode(mode) {
   }
   gameMode.set(mode);
   room.update((s) => startSession(s));
-  // Hide Song Info during gameplay so the lower third can't spoil the year.
-  priorHintsOn = get(hintsOn);
-  hintsOn.set(false);
   if (mode === 'connected') startConnectedRoom();
   // Solo HUD starts fresh each session — previous streak/best shouldn't bleed in.
   if (mode === 'solo') resetGuessStats();
@@ -332,7 +325,7 @@ export function endGame() {
   }
 }
 
-/** Leave the mode: closes the room and restores the settings from before. */
+/** Leave the mode: closes the room. */
 export function leaveGame() {
   if (get(gameMode) === 'connected') {
     closeConnectedRoom();
@@ -342,11 +335,6 @@ export function leaveGame() {
   hostedRoom.set(null);
   finalPlayers.set(null);
   lastAutoStartedTrackId = null;
-  // Restore the user's previous Song Info preference.
-  if (priorHintsOn !== null) {
-    hintsOn.set(priorHintsOn);
-    priorHintsOn = null;
-  }
 }
 
 export function changeScore(playerId, delta) {

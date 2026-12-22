@@ -1,9 +1,9 @@
 <script>
   import { fly } from 'svelte/transition';
-  import { upNext, showUpNext, hintsOn } from '../lib/stores.js';
+  import { upNext, showUpNext, songInfoVisible } from '../lib/stores.js';
 </script>
 
-{#if $showUpNext && $hintsOn && $upNext}
+{#if $showUpNext && $songInfoVisible && $upNext}
   <div class="up-next" transition:fly={{ x: 80, duration: 450 }}>
     <span class="kicker">▶ COMING UP</span>
     <span class="artist">{$upNext.artist}</span>

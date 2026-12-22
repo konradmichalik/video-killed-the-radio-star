@@ -1,7 +1,7 @@
 <script>
   import {
     currentVideo,
-    hintsOn,
+    songInfoVisible,
     revealHint,
     reannounce,
     adPlaying,
@@ -19,7 +19,7 @@
   let lastReann = 0;
 
   // React to track changes, the info toggle, manual reveals, and the mid-song re-show.
-  $: react($currentVideo, $hintsOn, $revealHint, $reannounce, $adPlaying);
+  $: react($currentVideo, $songInfoVisible, $revealHint, $reannounce, $adPlaying);
 
   function react(video, hints, reveal, reann, adOn) {
     if (!video) return;
